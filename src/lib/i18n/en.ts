@@ -2124,4 +2124,7 @@ export const EN: Record<string, string> = {
   "{0} par an, 2 mois offerts": "{0} a year, 2 months free",
   "Pourquoi payer si l'offre gratuite existe ?": "Why pay when there's a free plan?",
   "L'offre gratuite suffit pour découvrir et tester tes premières idées, en 15 minutes et plus, sur les 12 derniers mois. Une offre payante sert quand tu testes sérieusement : les unités de 1 et 5 minutes, tout l'historique (une stratégie peut gagner sur 2 ans et perdre sur 6), le détail de la robustesse, le comparatif des prop firms, le suivi Live, les alertes et le journal complet.": "The free plan is enough to discover backtesting and test your first ideas, from 15 minutes up, over the last 12 months. A paid plan is for testing seriously: the 1 and 5 minute timeframes, the full history (a strategy can win over 2 years and lose over 6), the robustness detail, the prop firm comparison, Live tracking, alerts and the full journal.",
+  "Page introuvable": "Page not found",
+  "Cette adresse ne mène à aucune page de Backtest Lab. Le lien est peut-être ancien ou mal recopié.": "This address doesn't lead to any Backtest Lab page. The link may be old or mistyped.",
+  "Retour à l'accueil": "Back to the home page",
 };

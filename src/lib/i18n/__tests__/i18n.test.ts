@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { localePath, switchPath, translate, translateText } from "..";
+import { barePath, localePath, switchPath, translate, translateText } from "..";
 import { EN } from "../en";
 
 describe("translate", () => {
@@ -55,5 +55,15 @@ describe("addresses", () => {
     expect(localePath("en", "/strategies/new?goal=prop")).toBe("/en/strategies/new?goal=prop");
     expect(switchPath("/en/tarifs", "fr")).toBe("/tarifs");
     expect(switchPath("/tarifs", "en")).toBe("/en/tarifs");
+  });
+
+  it("never sends FR → EN to /en/fr, from the internal /fr path of a French page", () => {
+    expect(switchPath("/fr", "en")).toBe("/en");
+    expect(switchPath("/fr/tarifs", "en")).toBe("/en/tarifs");
+    expect(switchPath("/fr", "fr")).toBe("/");
+    expect(barePath("/fr/strategies/new")).toBe("/strategies/new");
+    expect(barePath("/en")).toBe("/");
+    expect(barePath("/french-page")).toBe("/french-page");
+    expect(barePath("/entrees")).toBe("/entrees");
   });
 });
