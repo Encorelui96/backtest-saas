@@ -91,9 +91,16 @@ export function localePath(lang: Lang, path: string) {
   return path === "/" ? "/en" : `/en${path}`;
 }
 
+/**
+ * The page's address without its language: /en/tarifs and /tarifs give /tarifs. /fr/… is the folder
+ * French pages are served from (the proxy hides it): Next.js can report it as the page's path on the
+ * first load of a French page, so it goes too.
+ */
+export const barePath = (path: string) => path.replace(/^\/(?:en|fr)(?=\/|$)/, "") || "/";
+
 /** The same page in the other language. */
 export function switchPath(path: string, to: Lang) {
-  const bare = path.replace(/^\/en(?=\/|$)/, "") || "/";
+  const bare = barePath(path);
   return to === "en" ? localePath("en", bare) : bare;
 }
 

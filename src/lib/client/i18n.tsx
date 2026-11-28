@@ -3,7 +3,7 @@
 import { Fragment, createContext, useContext, useMemo, type ComponentProps, type ReactNode } from "react";
 import NextLink from "next/link";
 import { usePathname, useRouter as useNextRouter } from "next/navigation";
-import { localePath, localeTag, setCurrentLang, switchPath, translateText, translator, type Lang, type T } from "@/lib/i18n";
+import { barePath, localePath, localeTag, setCurrentLang, switchPath, translateText, translator, type Lang, type T } from "@/lib/i18n";
 import { setFormatLocale } from "./format";
 
 const LangContext = createContext<Lang>("fr");
@@ -44,13 +44,17 @@ export function useRouter() {
   );
 }
 
-/** The page's path without the /en prefix, for comparing with the site's routes. */
+/** The page's path without its language prefix, for comparing with the site's routes. */
 export function useBarePath() {
-  const path = usePathname();
-  return path.replace(/^\/en(?=\/|$)/, "") || "/";
+  return barePath(usePathname());
 }
 
-/** FR / EN switch: the same page in the other language, remembered for the next visit. */
+/**
+ * FR / EN switch: the same page in the other language, remembered for the next visit.
+ * The address is worked out again on click from the one in the browser's address bar: on the first
+ * load of a French page the server can write the link from its internal /fr/… path, and React keeps a
+ * link written by the server even when the browser computes another one (it was sending FR → EN to /en/fr).
+ */
 export function LanguageSwitch({ className = "" }: { className?: string }) {
   const lang = useLang();
   const path = usePathname();
@@ -59,10 +63,11 @@ export function LanguageSwitch({ className = "" }: { className?: string }) {
       {(["fr", "en"] as const).map((l) => (
         <a
           key={l}
-          href={switchPath(path, l) + (typeof window !== "undefined" ? window.location.search : "")}
+          href={switchPath(path, l)}
           hrefLang={l}
-          onClick={() => {
+          onClick={(e) => {
             document.cookie = `lang=${l}; path=/; max-age=31536000; samesite=lax`;
+            e.currentTarget.href = switchPath(window.location.pathname, l) + window.location.search;
           }}
           aria-current={lang === l ? "true" : undefined}
           className={`px-1.5 py-0.5 ${lang === l ? "bg-accent text-white" : "text-muted hover:text-fg"}`}
