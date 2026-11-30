@@ -7,9 +7,9 @@ export const EDITOR = {
   /** First and last name, or company name. */
   name: "Gabin Le Meur",
   /** e.g. "Entrepreneur individuel (micro-entreprise)" or "SAS au capital de 1 000 €". Empty until the company exists. */
-  status: "",
+  status: "Entrepreneur individuel (EI)",
   /** SIREN or RCS number, once the business is registered. */
-  siren: "",
+  siren: "SIREN 991 750 530, immatriculé au RCS · SIRET 991 750 530 00016",
   /** Postal address. */
   address: "3 allée des Patissiaux, 35510 Cesson-Sévigné",
   /** Contact address for users and for personal data requests. */
