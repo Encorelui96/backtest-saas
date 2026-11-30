@@ -306,3 +306,43 @@ CREATE TABLE IF NOT EXISTS push_devices (
   last_seen_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS push_devices_by_user ON push_devices (user_id);
+
+-- Online payment (Stripe). Test and live mode keep separate rows: their customers and subscriptions are different objects.
+-- Who set an account's offer: 'admin' by hand (the default for rows written before payment), 'stripe' from a subscription.
+ALTER TABLE plans ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'admin';
+
+CREATE TABLE IF NOT EXISTS billing_customers (
+  user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  livemode boolean NOT NULL,
+  stripe_customer_id text NOT NULL UNIQUE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, livemode)
+);
+
+-- The last state Stripe gave for each subscription; the account's offer in "plans" follows it.
+CREATE TABLE IF NOT EXISTS subscriptions (
+  stripe_subscription_id text PRIMARY KEY,
+  user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  livemode boolean NOT NULL,
+  plan text NOT NULL,
+  billing text NOT NULL, -- month | year
+  status text NOT NULL,
+  current_period_end timestamptz,
+  cancel_at_period_end boolean NOT NULL DEFAULT false,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS subscriptions_by_user ON subscriptions (user_id, livemode);
+
+-- What the buyer accepted before paying: the terms of sale, and immediate access (which waives the withdrawal
+-- right on a recharge, and makes the time used payable on a subscription withdrawn within 14 days). Proof kept.
+CREATE TABLE IF NOT EXISTS billing_consents (
+  id bigserial PRIMARY KEY,
+  user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  item text NOT NULL, -- plan:<id>:<month|year> or pack:<id>
+  checkout_session_id text,
+  terms_version text NOT NULL,
+  accepted_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- A paid recharge is credited once, even if Stripe sends its event twice: reason stripe:<checkout session id>.
+CREATE UNIQUE INDEX IF NOT EXISTS credits_one_purchase ON credit_ledger (reason, kind) WHERE reason LIKE 'stripe:%';

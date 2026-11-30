@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { Link } from "@/lib/client/i18n";
-import { LegalPage, Section } from "@/components/legal-page";
+import { Fill, LegalPage, Section } from "@/components/legal-page";
+import { EDITOR, SALES } from "@/lib/legal";
 import { pageLang } from "@/lib/i18n/page";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/conditions">): Promise<Metadata> {
   const { lang } = await pageLang(params);
-  return { title: lang === "en" ? "Terms of use · Backtest Lab" : "Conditions d'utilisation · Backtest Lab" };
+  return { title: lang === "en" ? "Terms of use and sale · Backtest Lab" : "Conditions d'utilisation et de vente · Backtest Lab" };
 }
 
 export default async function ConditionsPage({ params }: PageProps<"/[lang]/conditions">) {
@@ -15,7 +16,10 @@ export default async function ConditionsPage({ params }: PageProps<"/[lang]/cond
 
 function French() {
   return (
-    <LegalPage title="Conditions d'utilisation" intro="En créant un compte, tu acceptes ces conditions. Elles sont écrites pour être lues : si un point n'est pas clair, écris-nous.">
+    <LegalPage
+      title="Conditions d'utilisation et de vente"
+      intro="En créant un compte, tu acceptes ces conditions ; en achetant une offre ou une recharge, tu acceptes aussi les conditions de vente (section 11). Elles sont écrites pour être lues : si un point n'est pas clair, écris-nous."
+    >
       <Section title="1. Ce qu'est Backtest Lab">
         <p>
           Backtest Lab simule des stratégies de trading sur des cours passés (cryptos, forex, or, Nasdaq 100) et en mesure les résultats et la robustesse. Il n&apos;exécute
@@ -42,8 +46,8 @@ function French() {
       <Section title="4. Les offres et leurs limites">
         <p>
           L&apos;offre Découverte est gratuite. Chaque offre fixe un nombre de backtests et de traductions par l&apos;IA par mois, détaillé dans la page{" "}
-          <Link href="/tarifs">Tarifs</Link>. Les offres payantes ne sont pas encore ouvertes : leurs conditions de vente (prix, paiement, rétractation, résiliation) seront
-          publiées avant l&apos;ouverture du paiement. Si les limites d&apos;une offre changent, le changement est annoncé à l&apos;avance.
+          <Link href="/tarifs">Tarifs</Link>. Les offres payantes et les recharges sont vendues aux conditions de la section 11. Si les limites d&apos;une offre changent, le
+          changement est annoncé à l&apos;avance.
         </p>
       </Section>
 
@@ -94,7 +98,69 @@ function French() {
         </p>
       </Section>
 
-      <Section title="11. Changements et droit applicable">
+      {/* Nothing is sold in the phone app (App Store rule 3.1.1): the terms of sale stay on the website. */}
+      <Section title="11. Conditions de vente (offres payantes et recharges)" id="vente" className="web-only">
+        <p>
+          <strong>Vendeur.</strong> {EDITOR.name}, {EDITOR.status}, {EDITOR.siren}, {EDITOR.address}, {EDITOR.email}. Ces conditions s&apos;appliquent aux achats faits
+          sur backtestlab.fr ; tu les acceptes en cochant la case avant le paiement. Rien ne s&apos;achète dans l&apos;application mobile.
+        </p>
+        <p>
+          <strong>Prix.</strong> En euros, ceux de la page <Link href="/tarifs">Tarifs</Link> au moment de l&apos;achat. <Fill value={SALES.vat} />.
+        </p>
+        <p>
+          <strong>Paiement.</strong> Par carte bancaire, sur la page sécurisée de Stripe : Backtest Lab ne voit ni ne garde les numéros de carte. Un reçu arrive par
+          e-mail ; les factures sont dans <Link href="/compte">Mon compte</Link>, « Gérer mon abonnement ».
+        </p>
+        <p>
+          <strong>Abonnements (Trader, Avancé, Pro).</strong> Au mois ou à l&apos;année, payés d&apos;avance, ouverts dès le paiement confirmé. L&apos;abonnement se
+          renouvelle automatiquement pour la même durée jusqu&apos;à sa résiliation. Une hausse de prix est annoncée par e-mail au moins 30 jours avant le renouvellement
+          concerné, pour que tu puisses résilier avant.
+        </p>
+        <p>
+          <strong>Changer d&apos;offre ou résilier.</strong> À tout moment, en quelques clics, dans <Link href="/compte">Mon compte</Link>, « Gérer mon abonnement ». La
+          résiliation prend effet à la fin de la période déjà payée : l&apos;offre reste ouverte jusque-là, puis le compte repasse en Découverte sans perdre ses données.
+          La période commencée n&apos;est pas remboursée, sauf rétractation (ci-dessous). Un changement d&apos;offre en cours de période est calculé au prorata. Supprimer
+          ton compte arrête l&apos;abonnement immédiatement, sans remboursement de la période en cours.
+        </p>
+        <p>
+          <strong>Recharges.</strong> Des crédits de backtests ou de traductions par l&apos;IA, payés une fois et ajoutés au compte dès le paiement. Ils n&apos;expirent pas,
+          servent une fois le quota du mois épuisé, et un backtest qui échoue rend son crédit. Ils ne sont ni remboursables ni transférables, et disparaissent avec le
+          compte.
+        </p>
+        <p>
+          <strong>Droit de rétractation.</strong> Tu as 14 jours à compter de l&apos;achat pour te rétracter sans donner de motif (article L221-18 du Code de la
+          consommation).
+        </p>
+        <ul>
+          <li>
+            Abonnement : en cochant la case avant le paiement, tu demandes que le service commence tout de suite. Si tu te rétractes dans les 14 jours, tu es remboursé
+            du prix payé, moins la part de la période déjà écoulée (article L221-25).
+          </li>
+          <li>
+            Recharge : c&apos;est un contenu numérique livré immédiatement. En cochant la case, tu demandes cette livraison immédiate et tu renonces expressément à ton
+            droit de rétractation une fois les crédits ajoutés (article L221-28, 13°).
+          </li>
+          <li>
+            Pour te rétracter, écris à {EDITOR.email} depuis l&apos;adresse de ton compte, par exemple : « Je vous notifie ma rétractation du contrat portant sur
+            l&apos;offre … souscrite le … ». Le remboursement est fait sur la carte utilisée, dans les 14 jours qui suivent ta demande.
+          </li>
+        </ul>
+        <p>
+          <strong>Paiement refusé.</strong> Si un renouvellement échoue, Stripe réessaie pendant quelques jours et te prévient par e-mail ; l&apos;offre reste ouverte
+          pendant ces essais. Sans paiement, l&apos;abonnement s&apos;arrête et le compte repasse en Découverte.
+        </p>
+        <p>
+          <strong>Garantie légale de conformité.</strong> Le service bénéficie de la garantie légale de conformité des contenus et services numériques (articles
+          L224-25-1 et suivants du Code de la consommation). En cas de problème, écris à {EDITOR.email}.
+        </p>
+        <p>
+          <strong>Réclamation et médiation.</strong> Écris d&apos;abord à {EDITOR.email}. Si aucune solution n&apos;est trouvée, tu peux saisir gratuitement le médiateur de
+          la consommation : <Fill value={SALES.mediator.name} />
+          {SALES.mediator.site && <> ({SALES.mediator.site})</>}.
+        </p>
+      </Section>
+
+      <Section title="12. Changements et droit applicable">
         <p>
           Ces conditions peuvent évoluer ; un changement important est annoncé dans le site avant de s&apos;appliquer. Elles sont soumises au droit français. En cas de
           désaccord, cherchons d&apos;abord une solution amiable ; à défaut, les tribunaux français sont compétents, sous réserve des règles protégeant les consommateurs.
@@ -110,8 +176,8 @@ function English() {
     <LegalPage
       lang="en"
       legal
-      title="Terms of use"
-      intro="By creating an account, you accept these terms. They are written to be read: if something isn't clear, write to us."
+      title="Terms of use and sale"
+      intro="By creating an account, you accept these terms; by buying a plan or a recharge, you also accept the terms of sale (section 11). They are written to be read: if something isn't clear, write to us."
     >
       <Section title="1. What Backtest Lab is">
         <p>
@@ -138,8 +204,7 @@ function English() {
       <Section title="4. Plans and their limits">
         <p>
           The Starter plan is free. Each plan sets a number of backtests and AI translations per month, detailed on the <Link href="/tarifs">Pricing</Link> page. Paid plans
-          aren&apos;t open yet: their terms of sale (price, payment, withdrawal, cancellation) will be published before payment opens. If a plan&apos;s limits change, the
-          change is announced in advance.
+          and recharges are sold on the terms of section 11. If a plan&apos;s limits change, the change is announced in advance.
         </p>
       </Section>
 
@@ -189,7 +254,67 @@ function English() {
         </p>
       </Section>
 
-      <Section title="11. Changes and governing law">
+      <Section title="11. Terms of sale (paid plans and recharges)" id="vente" className="web-only">
+        <p>
+          <strong>Seller.</strong> {EDITOR.name}, {EDITOR.status}, {EDITOR.siren}, {EDITOR.address}, {EDITOR.email}. These terms apply to purchases made on
+          backtestlab.fr; you accept them by ticking the box before paying. Nothing is sold in the mobile app.
+        </p>
+        <p>
+          <strong>Prices.</strong> In euros, those of the <Link href="/tarifs">Pricing</Link> page at the time of purchase. <Fill value={SALES.vat} lang="en" />.
+        </p>
+        <p>
+          <strong>Payment.</strong> By card, on Stripe&apos;s secure page: Backtest Lab neither sees nor keeps card numbers. A receipt arrives by email; invoices are in{" "}
+          <Link href="/compte">My account</Link>, “Manage my subscription”.
+        </p>
+        <p>
+          <strong>Subscriptions (Trader, Advanced, Pro).</strong> Monthly or yearly, paid in advance, open as soon as the payment is confirmed. The subscription renews
+          automatically for the same period until it is cancelled. A price rise is announced by email at least 30 days before the renewal concerned, so you can cancel
+          first.
+        </p>
+        <p>
+          <strong>Changing plan or cancelling.</strong> At any time, in a few clicks, in <Link href="/compte">My account</Link>, “Manage my subscription”. Cancellation
+          takes effect at the end of the period already paid: the plan stays open until then, then the account returns to Starter without losing its data. The period
+          started isn&apos;t refunded, except on withdrawal (below). A change of plan during a period is prorated. Deleting your account stops the subscription at once,
+          without a refund of the current period.
+        </p>
+        <p>
+          <strong>Recharges.</strong> Backtest or AI translation credits, paid once and added to the account as soon as the payment goes through. They don&apos;t expire,
+          are used once the month&apos;s quota is spent, and a failed backtest gives its credit back. They can&apos;t be refunded or transferred, and disappear with the
+          account.
+        </p>
+        <p>
+          <strong>Right of withdrawal.</strong> You have 14 days from the purchase to withdraw without giving a reason (article L221-18 of the French Consumer Code).
+        </p>
+        <ul>
+          <li>
+            Subscription: by ticking the box before paying, you ask for the service to start at once. If you withdraw within 14 days, you are refunded the price paid,
+            minus the share of the period already elapsed (article L221-25).
+          </li>
+          <li>
+            Recharge: it is digital content delivered at once. By ticking the box, you ask for this immediate delivery and expressly waive your right of withdrawal once
+            the credits are added (article L221-28, 13°).
+          </li>
+          <li>
+            To withdraw, write to {EDITOR.email} from your account&apos;s address, for example: “I hereby give notice that I withdraw from the contract for the … plan taken
+            on …”. The refund is made to the card used, within 14 days of your request.
+          </li>
+        </ul>
+        <p>
+          <strong>Refused payment.</strong> If a renewal fails, Stripe retries for a few days and lets you know by email; the plan stays open during these attempts.
+          Without payment, the subscription stops and the account returns to Starter.
+        </p>
+        <p>
+          <strong>Legal guarantee of conformity.</strong> The service is covered by the legal guarantee of conformity for digital content and services (articles
+          L224-25-1 and following of the French Consumer Code). If something goes wrong, write to {EDITOR.email}.
+        </p>
+        <p>
+          <strong>Complaints and mediation.</strong> Write to {EDITOR.email} first. If no solution is found, you can refer the matter free of charge to the consumer
+          mediator: <Fill value={SALES.mediator.name} lang="en" />
+          {SALES.mediator.site && <> ({SALES.mediator.site})</>}.
+        </p>
+      </Section>
+
+      <Section title="12. Changes and governing law">
         <p>
           These terms may change; a significant change is announced on the site before it applies. They are governed by French law. In case of disagreement, let&apos;s first
           look for an amicable solution; failing that, the French courts have jurisdiction, subject to the rules protecting consumers.

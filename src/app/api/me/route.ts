@@ -3,6 +3,7 @@ import { currentUser, emailLinksEnabled, googleEnabled, hasPassword } from "@/li
 import { query } from "@/lib/server/db";
 import { isAdmin, usageOf } from "@/lib/server/quotas";
 import { handle } from "@/lib/server/http";
+import { billingOpenFor, liveMode, stripeEnabled, subscriptionOf } from "@/lib/server/stripe";
 
 export async function GET(req: Request) {
   await connection();
@@ -26,6 +27,10 @@ export async function GET(req: Request) {
       testEmails: settings[0]?.test_emails ?? true,
       googleEnabled,
       emailLinksEnabled,
+      // Online payment: whether this account can pay, in test mode (administrators only), and its subscription.
+      billing: user
+        ? { open: billingOpenFor(user), test: stripeEnabled() && !liveMode(), subscription: stripeEnabled() ? await subscriptionOf(user.id) : null }
+        : { open: false, test: false, subscription: null },
     });
   });
 }

@@ -18,6 +18,17 @@ export const EDITOR = {
   director: "Gabin Le Meur",
 };
 
+/**
+ * The terms of sale settings, read by /conditions (section "Conditions de vente"). Both are needed before
+ * selling to consumers: an empty field shows "à compléter" on the page.
+ */
+export const SALES = {
+  /** The VAT line, e.g. "TVA non applicable, article 293 B du CGI" (franchise) or "Prix TTC, TVA française de 20 % incluse". */
+  vat: "",
+  /** The consumer mediator every seller to consumers must name (Code de la consommation, art. L612-1 and L616-1). */
+  mediator: { name: "", site: "" },
+};
+
 export const HOST = {
   name: "Render Inc.",
   // Check the full postal address and phone number in your Render contract or invoices.

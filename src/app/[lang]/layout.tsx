@@ -23,7 +23,7 @@ const FOOTER_LINKS = [
   { href: "/apprendre", label: "Apprendre" },
   { href: "/mentions-legales", label: "Mentions légales" },
   { href: "/confidentialite", label: "Confidentialité" },
-  { href: "/conditions", label: "Conditions d'utilisation" },
+  { href: "/conditions", label: "Conditions d'utilisation et de vente" },
 ];
 
 export async function generateStaticParams() {

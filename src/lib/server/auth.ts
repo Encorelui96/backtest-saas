@@ -174,7 +174,22 @@ export const auth = betterAuth({
   },
   // Right to erasure: the user deletes the account from "Mon compte" (password, or a sign-in less than a day old).
   // Every app table references "user" with ON DELETE CASCADE, so strategies, backtests and usage go with it.
-  user: { deleteUser: { enabled: true } },
+  user: {
+    deleteUser: {
+      enabled: true,
+      // A running subscription is ended first: nobody is charged for an account that no longer exists.
+      // Stripe keeps the customer and its invoices, which the law requires to be kept.
+      beforeDelete: async (user) => {
+        const { cancelSubscriptionsOf } = await import("./stripe");
+        try {
+          await cancelSubscriptionsOf(user.id);
+        } catch (e) {
+          console.error(`[stripe] abonnement non arrêté avant la suppression du compte ${user.id} :`, e);
+          throw APIError.from("BAD_REQUEST", { message: "The subscription could not be stopped.", code: "SUBSCRIPTION_NOT_STOPPED" });
+        }
+      },
+    },
+  },
   session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
   // Behind Render's proxies X-Forwarded-For holds several addresses, which better-auth won't guess from:
   // read the single-value client IP headers first, so sign-in attempts are rate-limited per visitor, not all together.

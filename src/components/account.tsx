@@ -24,6 +24,48 @@ interface Me {
     resetsAt: string;
     credits: { ai: number; backtest: number };
   } | null;
+  billing?: {
+    open: boolean;
+    test: boolean;
+    subscription: { plan: string; billing: "month" | "year"; status: string; periodEnd: string | null; cancelAtPeriodEnd: boolean } | null;
+  };
+}
+
+const PLAN_LABELS: Record<string, string> = { trader: "Trader", advanced: "Avancé", pro: "Pro" };
+
+/** The subscription bought online and the way to Stripe's page (card, invoices, change of offer, cancellation). Never in the phone app. */
+function BillingBlock({ billing }: { billing: NonNullable<Me["billing"]> }) {
+  const tl = useT();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const sub = billing.subscription;
+  if (!sub) return null;
+  const manage = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      const r = await api<{ url: string }>("/api/billing/portal", { json: {} });
+      window.location.assign(r.url);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+  const end = sub.periodEnd ? date(new Date(sub.periodEnd).getTime(), false) : null;
+  return (
+    <div className="web-only flex flex-col gap-2 border-t border-line pt-3">
+      <p className="text-sm">
+        {tl("Abonnement {0}, {1}", [tl(PLAN_LABELS[sub.plan] ?? sub.plan), sub.billing === "year" ? tl("à l'année") : tl("au mois")])}
+        {end && (sub.cancelAtPeriodEnd ? tl(" · se termine le {0}", [end]) : tl(" · renouvelé le {0}", [end]))}
+        {billing.test && <span className="ml-1 text-xs text-warn">{tl("(mode test)")}</span>}
+      </p>
+      {sub.status === "past_due" && <Alert tone="warn">{tl("Le dernier paiement n'est pas passé. Mets ta carte à jour pour garder ton offre.")}</Alert>}
+      {error && <Alert tone="error">{error}</Alert>}
+      <Button onClick={manage} disabled={busy} className="self-start">
+        {busy ? tl("Ouverture…") : tl("Gérer mon abonnement")}</Button>
+      <p className="text-xs text-muted">{tl("Carte, factures, changement d'offre ou résiliation, sur la page sécurisée de Stripe.")}</p>
+    </div>
+  );
 }
 
 function Meter({ label, used, max }: { label: string; used: number; max: number }) {
@@ -49,6 +91,16 @@ export function Account() {
   const lang = useLang();
   const [me, setMe] = useState<Me | null>(null);
 
+  // Back from Stripe's payment page: the offer opens once Stripe's event arrives, usually within seconds.
+  const [paid, setPaid] = useState(false);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("paiement") !== "ok") return;
+    setPaid(true);
+    const refresh = () => api<Me>("/api/me").then((m) => m.user && setMe(m)).catch(() => {});
+    const timers = [3000, 8000, 20000].map((ms) => setTimeout(refresh, ms));
+    return () => timers.forEach(clearTimeout);
+  }, []);
+
   useEffect(() => {
     api<Me>("/api/me").then((m) => {
       if (!m.user) router.replace("/connexion?next=/compte");
@@ -61,6 +113,7 @@ export function Account() {
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-4">
       <h1 className="text-xl font-semibold">{tl("Mon compte")}</h1>
+      {paid && <Alert tone="info">{tl("Paiement reçu, merci ! Ton offre ou tes crédits s'ajoutent dans quelques secondes. Le reçu arrive par e-mail.")}</Alert>}
       <Card title={tl("Offre {0}", [tl(u.plan.label)])}>
         <div className="flex flex-col gap-3">
           <p className="text-sm text-muted">
@@ -84,6 +137,7 @@ export function Account() {
                 u.credits.ai > 1 ? "s" : "",
               ])}</p>
           )}
+          {me.billing && <BillingBlock billing={me.billing} />}
           {u.plan.id === "free" ? (
             <p className="web-only text-sm">
               {tl("Plus de tests, le scalp dès 1 minute :")}{" "}
@@ -188,7 +242,9 @@ function DataCard({ hasPassword }: { hasPassword: boolean }) {
             ? tl("Mot de passe incorrect.")
             : error.code === "SESSION_EXPIRED"
               ? tl("Par sécurité, déconnecte-toi puis reconnecte-toi avant de supprimer ton compte.")
-              : tl("Suppression impossible. Réessaie."),
+              : error.code === "SUBSCRIPTION_NOT_STOPPED"
+                ? tl("Ton abonnement n'a pas pu être arrêté, ton compte n'est donc pas supprimé. Réessaie dans un moment, ou résilie d'abord l'abonnement avec « Gérer mon abonnement ».")
+                : tl("Suppression impossible. Réessaie."),
         );
       }
       // A full reload: the cached session would otherwise show the dashboard, whose calls bounce to the sign-in page.

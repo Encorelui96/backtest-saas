@@ -8,7 +8,7 @@ export async function GET(req: Request) {
   await connection();
   return handle(async () => {
     const user = await requireUser(req.headers);
-    const [account, plan, strategies, backtests, usage, sessions, feedback, interest, marketRequests, settings, telegram, alerts, credits, journalAccounts, journalSetups, journalTrades, journalNotes, journalImages, pushDevices] =
+    const [account, plan, strategies, backtests, usage, sessions, feedback, interest, marketRequests, settings, telegram, alerts, credits, journalAccounts, journalSetups, journalTrades, journalNotes, journalImages, pushDevices, subscriptions, consents] =
       await Promise.all([
         query(`SELECT email, name, "createdAt" AS created_at FROM "user" WHERE id = $1`, [user.id]),
         query("SELECT plan, updated_at FROM plans WHERE user_id = $1", [user.id]),
@@ -42,6 +42,9 @@ export async function GET(req: Request) {
         // The chart images themselves stay in the journal, where each one opens: listing them keeps the file light.
         query("SELECT id, trade_id, to_char(note_day, 'YYYY-MM-DD') AS note_day, bytes, created_at FROM journal_images WHERE user_id = $1 ORDER BY created_at", [user.id]),
         query("SELECT platform, lang, created_at, last_seen_at FROM push_devices WHERE user_id = $1 ORDER BY created_at", [user.id]),
+        // Card details stay at Stripe: the site only knows the subscription's state.
+        query("SELECT plan, billing, status, current_period_end, cancel_at_period_end, livemode, updated_at FROM subscriptions WHERE user_id = $1 ORDER BY updated_at", [user.id]),
+        query("SELECT item, terms_version, accepted_at FROM billing_consents WHERE user_id = $1 ORDER BY accepted_at", [user.id]),
       ]);
     const data = {
       exportedAt: new Date().toISOString(),
@@ -60,6 +63,7 @@ export async function GET(req: Request) {
       credits,
       journal: { accounts: journalAccounts, setups: journalSetups, trades: journalTrades, notes: journalNotes, images: journalImages },
       notificationPhones: pushDevices,
+      payment: { subscriptions, acceptedTerms: consents },
     };
     return new Response(JSON.stringify(data, null, 2), {
       headers: {
