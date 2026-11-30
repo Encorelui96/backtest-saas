@@ -21,6 +21,7 @@ import { PlanLock } from "./plan-lock";
 import { PropFirmPanel } from "./prop-firm-panel";
 import { RenameBacktest, RenameButton } from "./rename-backtest";
 import { SharePanel } from "./share-panel";
+import { StrategyPanel } from "./strategy-panel";
 import { AnalysisPanel, RiskPanel } from "./trade-insights";
 import { Alert, Button, Card, Stat, Tabs } from "./ui";
 
@@ -41,7 +42,7 @@ interface Stored {
   share?: { id: string; featured: boolean } | null;
 }
 
-type Tab = "overview" | "trades" | "analysis" | "robustness" | "risk" | "prop";
+type Tab = "overview" | "trades" | "analysis" | "robustness" | "risk" | "prop" | "strategy";
 
 /** Reopens the test's own rules. Under a strategy that has since changed, a run would change its alerts too: they start a new one. */
 const editHref = ({ id, strategyId, strategyCurrent }: Stored) => `/strategies/${strategyCurrent ? strategyId : "new"}?from=${id}`;
@@ -209,6 +210,7 @@ export function BacktestResults({ id, shared = false }: { id: string; shared?: b
           { id: "robustness" as const, label: tl("Robustesse") },
           { id: "risk" as const, label: tl("Risque") },
           { id: "prop" as const, label: tl("Challenge prop firm") },
+          { id: "strategy" as const, label: tl("Stratégie") },
           // A tab opened from the card stays visible, so a beginner can come back to it.
         ].filter((t) => !beginner || BEGINNER_TABS.includes(t.id) || t.id === tab)}
       />
@@ -235,6 +237,7 @@ export function BacktestResults({ id, shared = false }: { id: string; shared?: b
       {tab === "robustness" && (locked ? <RobustnessSummary report={report} /> : <Robustness report={report} hasR={hasR} />)}
       {tab === "risk" && <RiskPanel trades={report.trades} strategy={strategy} />}
       {tab === "prop" && <PropFirmPanel trades={report.trades} strategy={strategy} locked={locked} />}
+      {tab === "strategy" && <StrategyPanel name={name} strategy={strategy} config={config} period={report.period} />}
     </div>
   );
 }

@@ -13,6 +13,10 @@ const CHANGES: { month: string; items: { title: string; text: string }[] }[] = [
     month: "Novembre 2026",
     items: [
       {
+        title: "Le résumé de ta stratégie dans chaque rapport",
+        text: "Un nouvel onglet « Stratégie », après « Challenge prop firm », montre les règles testées sans ouvrir l'éditeur : quand acheter ou vendre, le stop, l'objectif, la taille des positions, les heures et les frais du test. « Copier le résumé » les met dans tes notes ou ton journal, pour suivre la stratégie à la main en réel.",
+      },
+      {
         title: "Une offre Avancé, et plus dans chaque offre payante",
         text: "Trader passe à 14,90 € par mois et gagne des indicateurs : Heikin Ashi, Stoch RSI, Aroon, CMF. Entre Trader et Pro, l'offre Avancé (29 € par mois) ouvre la structure de marché, les FVG et les divergences. Les offres payantes gagnent aussi des backtests, des traductions par l'IA, des alertes et de la place dans le journal. Le détail est sur la page Tarifs.",
       },
