@@ -13,6 +13,10 @@ const CHANGES: { month: string; items: { title: string; text: string }[] }[] = [
     month: "Novembre 2026",
     items: [
       {
+        title: "Un nouveau logo",
+        text: "Le L bleu dessine les axes d'un graphique et le B se pose devant. Tu le retrouves en haut du site, dans l'onglet de ton navigateur et sur l'écran d'accueil de ton téléphone.",
+      },
+      {
         title: "Le résumé de ta stratégie dans chaque rapport",
         text: "Un nouvel onglet « Stratégie », après « Challenge prop firm », montre les règles testées sans ouvrir l'éditeur : quand acheter ou vendre, le stop, l'objectif, la taille des positions, les heures et les frais du test. « Copier le résumé » les met dans tes notes ou ton journal, pour suivre la stratégie à la main en réel.",
       },
