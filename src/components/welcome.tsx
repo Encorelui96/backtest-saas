@@ -74,7 +74,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
           <button type="button" onClick={finish} className="text-xs text-muted hover:text-fg">
             {tl("Passer")}</button>
         </div>
-        <p className="text-[11px] text-muted">{tl("Tu pourras changer d'avis à tout moment : bouton Débutant / Expert en haut, et choix du marché dans chaque stratégie.")}</p>
+        <p className="text-[11px] text-muted">{tl("Tu pourras changer d'avis à tout moment : bouton Simple / Avancé en haut, et choix du marché dans chaque stratégie.")}</p>
       </div>
     </Card>
   );

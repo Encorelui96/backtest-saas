@@ -18,7 +18,7 @@ const POINTS = [
   { title: "Décris ta stratégie en français", text: "L'IA la traduit en règles précises, liste ses choix et te pose des questions quand c'est flou." },
   { title: "Ton journal de trading", text: "Note tes trades en R, importe ton historique MT4 ou MT5 et vois ce que te coûtent tes erreurs." },
   { title: "Suivi en direct", text: "Suis tes stratégies sur le marché du moment et reçois une alerte Telegram quand elles donnent un signal." },
-  { title: "Pensé pour débuter", text: "Mode Débutant, chaque chiffre expliqué et des leçons pour apprendre les bases du backtest." },
+  { title: "Pensé pour débuter", text: "Mode Simple, chaque chiffre expliqué et des leçons pour apprendre les bases du backtest." },
 ];
 
 const STEPS = [

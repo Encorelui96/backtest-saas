@@ -22,7 +22,7 @@ const STEPS: { title: string; text: string }[] = [
   },
   {
     title: "Lis les règles",
-    text: "Dans la partie 3, chaque ligne est une condition. En mode Débutant, clique sur les mots soulignés ou sur les « ? » pour comprendre chaque indicateur.",
+    text: "Dans la partie 3, chaque ligne est une condition. En mode Simple, clique sur les mots soulignés ou sur les « ? » pour comprendre chaque indicateur.",
   },
   {
     title: "Garde un stop et un risque de 1 %",
@@ -71,7 +71,7 @@ export default async function LearnPage({ params }: PageProps<"/[lang]/apprendre
         </div>
         <div className="flex flex-col items-end gap-1">
           <LevelToggle />
-          <span className="text-[11px] text-muted">{t("Débutant : aides et explications partout")}</span>
+          <span className="text-[11px] text-muted">{t("Simple : aides et explications partout")}</span>
         </div>
       </div>
 
