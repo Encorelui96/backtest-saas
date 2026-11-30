@@ -13,6 +13,10 @@ const CHANGES: { month: string; items: { title: string; text: string }[] }[] = [
     month: "Novembre 2026",
     items: [
       {
+        title: "Simple et Avancé",
+        text: "Le bouton Débutant / Expert devient Simple / Avancé. Rien d'autre ne change : Simple garde les aides et un « ? » à côté de chaque mot, Avancé montre tous les réglages et toutes les statistiques. C'est un réglage d'affichage, sans lien avec l'offre Avancé.",
+      },
+      {
         title: "Un nouveau logo",
         text: "Le L bleu dessine les axes d'un graphique et le B se pose devant. Tu le retrouves en haut du site, dans l'onglet de ton navigateur et sur l'écran d'accueil de ton téléphone.",
       },
@@ -71,7 +75,7 @@ const CHANGES: { month: string; items: { title: string; text: string }[] }[] = [
       { title: "Suis exactement ce test", text: "Suivre en direct reprend les règles du test que tu regardes, même si sa stratégie a changé depuis. Le bouton est disponible sur chaque test." },
       { title: "Reprends n'importe quel test", text: "Modifier et relancer est maintenant disponible sur chaque test, même si sa stratégie a été supprimée : ses règles, sa période et ses frais reviennent dans l'éditeur." },
       { title: "Offre Entreprise", text: "Pour une équipe, une formation ou une société : un devis selon le nombre de personnes et le volume de tests, depuis la page Tarifs." },
-      { title: "L'IA dès la première étape", text: "En mode Débutant, la case pour décrire ton idée en français est maintenant affichée dès la première étape." },
+      { title: "L'IA dès la première étape", text: "En mode Simple, la case pour décrire ton idée en français est maintenant affichée dès la première étape." },
       { title: "Renomme et retrouve tes tests", text: "Donne à chaque backtest le nom que tu veux, et retrouve tes backtests et tes stratégies avec la recherche du tableau de bord." },
       {
         title: "Une offre gratuite plus large",
@@ -100,13 +104,13 @@ const CHANGES: { month: string; items: { title: string; text: string }[] }[] = [
       { title: "Onglet Analyse", text: "Tes trades regroupés par heure, jour, sens et sortie, avec les groupes qui perdent tout le long du test, et ce que le pire et le meilleur moment de chaque trade disent de ton stop et de tes sorties." },
       { title: "Onglet Risque", text: "Tes trades rejoués à 0,5 %, 1 %, 2 %, 3 % et 5 % de risque par trade : baisse à prévoir, séries de pertes, critère de Kelly et poids des frais sur le taux de gagnants nécessaire." },
       { title: "Partage d'un rapport", text: "Un lien public vers un backtest, à coller dans Discord, X ou un message, avec un aperçu de ses résultats. Tu peux le retirer à tout moment." },
-      { title: "Accueil personnalisé", text: "Deux questions à l'inscription règlent le mode Débutant ou Expert et le marché de ta première stratégie." },
+      { title: "Accueil personnalisé", text: "Deux questions à l'inscription règlent le mode Simple ou Avancé et le marché de ta première stratégie." },
       { title: "Questions fréquentes", text: "Ce que fait Backtest Lab, pour qui, à quel prix, et une comparaison honnête avec TradingView, un tableur ou le backtest à la main." },
       { title: "Page Tarifs", text: "Les offres Découverte, Trader et Pro, au mois ou à l'année avec 2 mois offerts, et un avertissement quand ton quota du mois approche." },
       { title: "Tes données", text: "Télécharge tout ce que Backtest Lab garde sur toi, ou supprime ton compte en deux clics, depuis « Mon compte »." },
       { title: "Connexion par mot de passe", text: "Crée ton compte avec ton e-mail et un mot de passe, sans attendre de lien par e-mail." },
       { title: "Bandeau des marchés", text: "Bitcoin, or, EUR/USD, Nasdaq 100, Ether et Solana défilent ensemble sur le tableau de bord." },
-      { title: "Mode Débutant allégé", text: "Cinq étapes, les règles résumées en français, et un verdict simple pour chaque test : prometteuse, fragile, perdante." },
+      { title: "Mode Simple allégé", text: "Cinq étapes, les règles résumées en français, et un verdict simple pour chaque test : prometteuse, fragile, perdante." },
       { title: "Forex, or et Nasdaq", text: "Neuf paires de forex, l'or (XAU/USD) et le Nasdaq 100 (future NQ, presque 24 h/24) rejoignent les cryptos." },
       { title: "Un « ? » partout", text: "Chaque réglage a sa définition et à quoi il sert, et la page Apprendre explique les mots du trading pas à pas." },
       { title: "Traduction par l'IA plus fiable", text: "Ta stratégie en français est vérifiée puis corrigée automatiquement quand la première traduction n'est pas valable." },

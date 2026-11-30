@@ -52,7 +52,7 @@ function French() {
           </li>
         </ul>
         <p>
-          Le choix Débutant / Expert est gardé dans ton navigateur et n&apos;est jamais envoyé au serveur.
+          Le choix Simple / Avancé est gardé dans ton navigateur et n&apos;est jamais envoyé au serveur.
         </p>
       </Section>
 
@@ -189,7 +189,7 @@ function English() {
             <strong>Your answers</strong>, if you give any: the satisfaction question, the plans you&apos;re interested in on the Pricing page and the pairs you request.
           </li>
         </ul>
-        <p>The Beginner / Expert choice is kept in your browser and is never sent to the server.</p>
+        <p>The Simple / Advanced choice is kept in your browser and is never sent to the server.</p>
       </Section>
 
       <Section title="Why">

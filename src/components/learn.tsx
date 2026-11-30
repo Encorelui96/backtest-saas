@@ -5,8 +5,8 @@ import { Link, useT, useLang } from "@/lib/client/i18n";
 import { glossary, purposeOf } from "@/lib/learn/glossary";
 
 /**
- * Beginner mode: clickable terms, explanation boxes and a guided reading of
- * the results. Expert mode drops those for a denser screen with every setting.
+ * Beginner mode (shown as "Simple"): clickable terms, explanation boxes and a guided reading of
+ * the results. Expert mode (shown as "Avancé") drops those for a denser screen with every setting.
  * Both keep a "?" next to every field. The choice is a per-browser preference,
  * so it lives in localStorage; new visitors start in beginner mode.
  */
@@ -63,7 +63,7 @@ export function LevelToggle({ className = "" }: { className?: string }) {
           aria-pressed={level === l}
           className={`rounded px-2.5 py-1 ${level === l ? "bg-accent text-white" : "text-muted hover:text-fg"}`}
         >
-          {l === "beginner" ? tl("Débutant") : tl("Expert")}
+          {l === "beginner" ? tl("Simple") : tl("Avancé")}
         </button>
       ))}
     </div>

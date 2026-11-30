@@ -216,9 +216,9 @@ export function BacktestResults({ id, shared = false }: { id: string; shared?: b
       />
       {beginner && (
         <p className="-mt-2 text-xs text-muted">
-          {tl("Analyse, Risque et Robustesse restent disponibles en mode Expert.")}{" "}
+          {tl("Analyse, Risque et Robustesse restent disponibles en mode Avancé.")}{" "}
           <button onClick={() => setLevel("expert")} className="text-accent hover:underline">
-            {tl("Passer en mode Expert")}</button>
+            {tl("Passer en mode Avancé")}</button>
         </p>
       )}
 
