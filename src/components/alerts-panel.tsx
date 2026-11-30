@@ -25,7 +25,7 @@ interface State {
   alerts: AlertRow[];
 }
 
-/** Telegram link and signal alerts, on the account page. */
+/** Signal alerts and the Telegram link, on the account page. In the iPhone app, notifications carry them too (NotificationsCard). */
 export function AlertsPanel() {
   const tl = useT();
   const [state, setState] = useState<State | null>(null);
@@ -66,7 +66,7 @@ export function AlertsPanel() {
   const available = strategies.filter((s) => !used.has(s.id));
 
   return (
-    <Card title={tl("Alertes Telegram")}>
+    <Card title={tl("Alertes de signal")}>
       <div className="flex flex-col gap-3 text-sm">
         {!t.enabled ? (
           <p className="text-muted">{tl("Les alertes ne sont pas encore activées sur le site.")}</p>
@@ -141,7 +141,7 @@ export function AlertsPanel() {
                 <p className="text-muted">{tl("Enregistre une stratégie pour pouvoir créer une alerte.")}</p>
               ))}
             <p className="text-[11px] text-muted">
-              {tl("{0} / {1} alerte{2}", [state.alerts.length, state.limit, state.limit > 1 ? "s" : ""])}{tl(" · unité minimale ")}{state.minInterval}{tl(". Les signaux sont des simulations calculées par tes règles, pas des conseils en investissement.")}{t.enabled && !t.linked && state.alerts.length > 0 && tl(" Relie Telegram pour les recevoir.")}
+              {tl("{0} / {1} alerte{2}", [state.alerts.length, state.limit, state.limit > 1 ? "s" : ""])}{tl(" · unité minimale ")}{state.minInterval}{tl(". Les signaux sont des simulations calculées par tes règles, pas des conseils en investissement.")}{t.enabled && !t.linked && state.alerts.length > 0 && tl(" Relie Telegram, ou active les notifications dans l'app iPhone, pour les recevoir.")}
             </p>
           </>
         )}

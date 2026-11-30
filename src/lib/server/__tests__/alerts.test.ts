@@ -33,7 +33,7 @@ vi.mock("../telegram", async (orig) => {
   };
 });
 
-import { NOT_IN_PLAN, alertMessage, runAlertChecks } from "../alerts";
+import { NOT_IN_PLAN, alertMessage, alertPush, runAlertChecks } from "../alerts";
 import { TelegramError } from "../telegram";
 import { defaultStrategy, num, operand, type Strategy } from "../../strategy/schema";
 
@@ -169,5 +169,16 @@ describe("alertMessage", () => {
     expect(text).toContain("Cassure &lt;test&gt; &amp; co");
     expect(text).toContain("13h00");
     expect(text).toContain("pas un conseil en investissement");
+  });
+});
+
+describe("alertPush", () => {
+  it("gives the phone a plain-text notification that opens Live", () => {
+    const fr = alertPush(strategy, "s1", ["long"], START + 13 * H, 64250.5);
+    expect(fr.title).toContain(strategy.name);
+    expect(fr.body).not.toMatch(/<[^>]+>/);
+    expect(fr.body).toContain("ACHAT");
+    expect(fr.url).toBe("/live?strategy=s1");
+    expect(alertPush(strategy, "s1", ["short"], START, 1, "en").url).toBe("/en/live?strategy=s1");
   });
 });

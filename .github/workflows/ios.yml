@@ -31,5 +31,6 @@ jobs:
       - run: npx cap add ios
       - run: npx capacitor-assets generate --ios
       - run: npx cap sync ios
+      - run: node scripts/ios-native.mjs
       - run: xcodebuild -project App.xcodeproj -scheme App -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO build
         working-directory: mobile/ios/App

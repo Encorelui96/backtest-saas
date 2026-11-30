@@ -2169,6 +2169,22 @@ export const EN: Record<string, string> = {
   "Une autre question ?": "Another question?",
   "Écris-nous à ": "Write to us at ",
   " : on te répond par e-mail, en général sous 48 heures.": ": we answer by email, usually within 48 hours.",
+  "Notifications": "Notifications",
+  "Reçois une notification sur ce téléphone quand un backtest long est terminé et quand une de tes alertes donne un signal.":
+    "Get a notification on this phone when a long backtest finishes and when one of your alerts gives a signal.",
+  "✅ Activées sur ce téléphone": "✅ On for this phone",
+  "Désactiver sur ce téléphone": "Turn off on this phone",
+  "Les notifications sont refusées pour Backtest Lab. Pour les recevoir : Réglages de l'iPhone → Backtest Lab → Notifications.":
+    "Notifications are turned off for Backtest Lab. To get them: iPhone Settings → Backtest Lab → Notifications.",
+  "Réactiver les notifications": "Turn notifications back on",
+  "Activer les notifications": "Turn on notifications",
+  "Les notifications n'ont pas pu être activées. Réessaie dans un instant.": "Notifications couldn't be turned on. Try again in a moment.",
+  "Alertes de signal": "Signal alerts",
+  " Relie Telegram, ou active les notifications dans l'app iPhone, pour les recevoir.": " Link Telegram, or turn on notifications in the iPhone app, to receive them.",
+  "Mon backtest sur Backtest Lab": "My backtest on Backtest Lab",
+  "Envoyer…": "Send…",
+  "Ton backtest n'a pas pu aller au bout": "Your backtest couldn't finish",
+  "{0} · {1} · {2} : ton rapport est prêt.": "{0} · {1} · {2}: your report is ready.",
   "Un nouveau logo": "A new logo",
   "Le L bleu dessine les axes d'un graphique et le B se pose devant. Tu le retrouves en haut du site, dans l'onglet de ton navigateur et sur l'écran d'accueil de ton téléphone.":
     "The blue L draws a chart's axes and the B stands in front of it. You'll find it at the top of the site, in your browser tab and on your phone's home screen.",
