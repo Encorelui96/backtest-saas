@@ -55,15 +55,18 @@ jobs:
           CURRENT_PROJECT_VERSION=${{ github.run_number }}
           TARGETED_DEVICE_FAMILY=1
           DEVELOPMENT_TEAM="$APPLE_TEAM_ID"
-          CODE_SIGN_ENTITLEMENTS=App/App.entitlements
-          CODE_SIGN_STYLE=Manual
-          CODE_SIGN_IDENTITY=-
-          CODE_SIGNING_REQUIRED=NO
-          PROVISIONING_PROFILE_SPECIFIER=
-      # Signed "to run locally" above only so the archive carries its entitlements: the export re-signs it for the App Store.
-      - name: Check the archive's entitlements
+          CODE_SIGNING_ALLOWED=NO
+      # Xcode refuses ad hoc signing for iOS, and an unsigned archive has no entitlements to keep at export.
+      # So the archive is signed ad hoc here, outside Xcode: the frameworks first, then the app with
+      # App.entitlements. The export re-signs everything for the App Store and keeps aps-environment.
+      - name: Give the archive its entitlements
         run: |
-          codesign -d --entitlements :- "$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app" > "$RUNNER_TEMP/archive.plist"
+          APP="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app"
+          if [ -d "$APP/Frameworks" ]; then
+            find "$APP/Frameworks" -maxdepth 1 \( -name "*.framework" -o -name "*.dylib" \) -print0 | xargs -0 -I{} codesign --force --sign - --timestamp=none {}
+          fi
+          codesign --force --sign - --timestamp=none --entitlements ios/App/App/App.entitlements "$APP"
+          codesign -d --entitlements :- "$APP" > "$RUNNER_TEMP/archive.plist"
           plutil -p "$RUNNER_TEMP/archive.plist"
           test "$(plutil -extract aps-environment raw -o - "$RUNNER_TEMP/archive.plist")" = production
       - name: Sign
