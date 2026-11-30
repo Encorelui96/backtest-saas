@@ -21,8 +21,8 @@ describe("nextStep", () => {
 });
 
 describe("beginner tabs", () => {
-  it("keeps the essentials and leaves the rest to expert mode", () => {
-    expect([...BEGINNER_TABS]).toEqual(["overview", "trades", "prop"]);
+  it("keeps the essentials, the tested rules included, and leaves the rest to expert mode", () => {
+    expect([...BEGINNER_TABS]).toEqual(["overview", "trades", "prop", "strategy"]);
   });
 });
 

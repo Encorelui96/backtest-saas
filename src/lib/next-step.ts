@@ -12,7 +12,7 @@ export function nextStep(trades: number, totalReturnPercent: number, solid: bool
 }
 
 /** The report's tabs in beginner mode; the others stay one click away in expert mode. */
-export const BEGINNER_TABS: readonly string[] = ["overview", "trades", "prop"];
+export const BEGINNER_TABS: readonly string[] = ["overview", "trades", "prop", "strategy"];
 
 export interface FirstStepsState {
   strategies: number;
