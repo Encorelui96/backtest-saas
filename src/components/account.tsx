@@ -91,21 +91,20 @@ export function Account() {
   const lang = useLang();
   const [me, setMe] = useState<Me | null>(null);
 
-  // Back from Stripe's payment page: the offer opens once Stripe's event arrives, usually within seconds.
   const [paid, setPaid] = useState(false);
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get("paiement") !== "ok") return;
-    setPaid(true);
-    const refresh = () => api<Me>("/api/me").then((m) => m.user && setMe(m)).catch(() => {});
-    const timers = [3000, 8000, 20000].map((ms) => setTimeout(refresh, ms));
-    return () => timers.forEach(clearTimeout);
-  }, []);
 
   useEffect(() => {
+    let timers: ReturnType<typeof setTimeout>[] = [];
     api<Me>("/api/me").then((m) => {
-      if (!m.user) router.replace("/connexion?next=/compte");
-      else setMe(m);
+      if (!m.user) return router.replace("/connexion?next=/compte");
+      setMe(m);
+      // Back from Stripe's payment page: the offer opens once Stripe's event arrives, usually within seconds.
+      if (new URLSearchParams(window.location.search).get("paiement") !== "ok") return;
+      setPaid(true);
+      const refresh = () => api<Me>("/api/me").then((n) => n.user && setMe(n)).catch(() => {});
+      timers = [3000, 8000, 20000].map((ms) => setTimeout(refresh, ms));
     });
+    return () => timers.forEach(clearTimeout);
   }, [router]);
 
   if (!me?.user || !me.usage) return <p className="text-muted">{tl("Chargement…")}</p>;
