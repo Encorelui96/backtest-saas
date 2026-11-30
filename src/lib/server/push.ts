@@ -58,11 +58,22 @@ let providerToken: { jwt: string; at: number } | null = null;
 
 const base64url = (s: string | Buffer) => Buffer.from(s).toString("base64url");
 
+/**
+ * The .p8 key as OpenSSL wants it, however it was pasted in the host's settings: on one line, with
+ * "\\n" for line breaks, with spaces around, or as it is in the file.
+ */
+export function pemOf(raw: string): string {
+  const body = raw
+    .replace(/\\n/g, "\n")
+    .replace(/-----(BEGIN|END)[A-Z ]*-----/g, "")
+    .replace(/\s+/g, "");
+  return `-----BEGIN PRIVATE KEY-----\n${(body.match(/.{1,64}/g) ?? []).join("\n")}\n-----END PRIVATE KEY-----\n`;
+}
+
 /** Apple's provider token: a JWT signed with the .p8 key, valid an hour, reused for 50 minutes. */
 function authToken(now = Date.now()) {
   if (providerToken && now - providerToken.at < 50 * 60_000) return providerToken.jwt;
-  // A variable pasted on one line keeps the line breaks as "\n".
-  signingKey ??= createPrivateKey(process.env.APNS_PRIVATE_KEY!.replace(/\\n/g, "\n"));
+  signingKey ??= createPrivateKey(pemOf(process.env.APNS_PRIVATE_KEY!));
   const head = base64url(JSON.stringify({ alg: "ES256", kid: process.env.APNS_KEY_ID }));
   const claims = base64url(JSON.stringify({ iss: process.env.APNS_TEAM_ID, iat: Math.floor(now / 1000) }));
   const signature = sign("sha256", Buffer.from(`${head}.${claims}`), { key: signingKey, dsaEncoding: "ieee-p1363" });
