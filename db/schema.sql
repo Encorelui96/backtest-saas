@@ -293,3 +293,16 @@ CREATE TABLE IF NOT EXISTS journal_images (
 );
 CREATE INDEX IF NOT EXISTS journal_images_by_user ON journal_images (user_id, created_at);
 CREATE INDEX IF NOT EXISTS journal_images_by_trade ON journal_images (trade_id) WHERE trade_id IS NOT NULL;
+
+-- Phones where the iPhone app may show notifications (Apple Push Notification service).
+-- The token is Apple's address for the app on that phone: the app sends it at each launch,
+-- and a token Apple says is gone is deleted. A phone that changes account moves with it.
+CREATE TABLE IF NOT EXISTS push_devices (
+  token text PRIMARY KEY,
+  user_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  platform text NOT NULL DEFAULT 'ios',
+  lang text NOT NULL DEFAULT 'fr',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  last_seen_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS push_devices_by_user ON push_devices (user_id);

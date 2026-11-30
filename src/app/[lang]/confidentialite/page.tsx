@@ -77,9 +77,14 @@ function French() {
 
       <Section title="L'application iPhone et Android">
         <p>
-          L&apos;application Backtest Lab affiche ce site : elle collecte les mêmes données que lui, rien de plus. Elle n&apos;utilise ni identifiant publicitaire, ni
-          localisation, ni contacts, ni photos, et ne te suit pas d&apos;une app à l&apos;autre. Apple et Google, qui la distribuent, appliquent leurs propres règles aux
-          téléchargements et aux rapports de plantage que tu choisis de partager avec eux.
+          L&apos;application Backtest Lab affiche ce site : elle collecte les mêmes données que lui. Elle n&apos;utilise ni identifiant publicitaire, ni localisation, ni
+          contacts, ni photos, et ne te suit pas d&apos;une app à l&apos;autre. Apple et Google, qui la distribuent, appliquent leurs propres règles aux téléchargements et
+          aux rapports de plantage que tu choisis de partager avec eux.
+        </p>
+        <p>
+          <strong>Notifications</strong> : si tu les actives sur ton iPhone, nous gardons l&apos;adresse que donne Apple pour envoyer une notification à l&apos;app sur ce
+          téléphone, avec ta langue. Apple (service APNs) reçoit le texte de chaque notification : la fin d&apos;un backtest long ou le signal d&apos;une de tes alertes.
+          « Désactiver sur ce téléphone », dans Mon compte, ou la suppression de ton compte effacent cette adresse.
         </p>
       </Section>
 
@@ -205,8 +210,13 @@ function English() {
 
       <Section title="The iPhone and Android app">
         <p>
-          The Backtest Lab app shows this site: it collects the same data as the site, nothing more. It uses no advertising identifier, location, contacts or photos, and
-          doesn&apos;t track you across apps. Apple and Google, who distribute it, apply their own rules to downloads and to the crash reports you choose to share with them.
+          The Backtest Lab app shows this site: it collects the same data as the site. It uses no advertising identifier, location, contacts or photos, and doesn&apos;t
+          track you across apps. Apple and Google, who distribute it, apply their own rules to downloads and to the crash reports you choose to share with them.
+        </p>
+        <p>
+          <strong>Notifications</strong>: if you turn them on on your iPhone, we keep the address Apple gives to send a notification to the app on that phone, with your
+          language. Apple (the APNs service) receives the text of each notification: a long backtest finishing or a signal from one of your alerts. &ldquo;Turn off on this
+          phone&rdquo;, in My account, or deleting your account erases this address.
         </p>
       </Section>
 

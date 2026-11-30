@@ -4,6 +4,7 @@ import { useT } from "@/lib/client/i18n";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client/api";
 import { Alert, Button } from "./ui";
+import { canShareNatively, shareNatively } from "@/lib/client/native";
 
 interface Share {
   id: string;
@@ -50,6 +51,12 @@ export function SharePanel({ backtestId, initial }: { backtestId: string; initia
       setTimeout(() => setCopied(false), 2000);
     });
 
+  // In the phone app, the phone's own share sheet (Messages, WhatsApp, Mail…) next to the copy button.
+  const sendFromPhone = () =>
+    run(async () => {
+      await shareNatively({ title: tl("Mon backtest sur Backtest Lab"), url });
+    });
+
   const stop = () =>
     run(async () => {
       await api(`/api/backtests/${backtestId}/share`, { method: "DELETE" });
@@ -80,6 +87,10 @@ export function SharePanel({ backtestId, initial }: { backtestId: string; initia
         <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} className="min-w-0 flex-1 text-xs" />
         <Button onClick={copy}>{copied ? tl("Copié ✓") : tl("Copier")}</Button>
       </div>
+      {canShareNatively() && (
+        <Button onClick={sendFromPhone} className="self-start">
+          {tl("Envoyer…")}</Button>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <a href={url} target="_blank" rel="noopener" className="text-xs text-accent hover:underline">
           {tl("Voir comme un visiteur →")}</a>

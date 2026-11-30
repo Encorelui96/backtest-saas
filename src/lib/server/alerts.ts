@@ -16,6 +16,7 @@ import type { SessionUser } from "./auth";
 import { UserError } from "./backtests";
 import { hasLang, localeTag, translator, type Lang } from "@/lib/i18n";
 import { TelegramError, botUsername, escapeHtml, sendMessage } from "./telegram";
+import { pushToUser, type PushMessage } from "./push";
 
 /* ---------- Linking a Telegram chat to an account ---------- */
 
@@ -155,6 +156,22 @@ export function alertMessage(strategy: Strategy, strategyId: string, signals: Si
   return lines.join("\n");
 }
 
+/** The same signals as a phone notification (iPhone app): plain text, the strategy's name as title, opens Live when tapped. */
+export function alertPush(strategy: Strategy, strategyId: string, signals: SignalKind[], closeTime: number, closePrice: number, lang: Lang = "fr"): PushMessage {
+  const t = translator(lang);
+  const lt = localTime(strategy.timezone, closeTime);
+  const hhmm = lang === "en" ? `${String(lt.hour).padStart(2, "0")}:${String(lt.minute).padStart(2, "0")}` : `${String(lt.hour).padStart(2, "0")}h${String(lt.minute).padStart(2, "0")}`;
+  const plain = (html: string) => html.replace(/<[^>]+>/g, "");
+  return {
+    title: `🔔 ${strategy.name}`,
+    body: [
+      `${signals.map((s) => plain(t(LABELS[s]))).join(" · ")}`,
+      `${strategy.symbol} · ${strategy.interval} · ${t("clôture de {0}", [hhmm])} · ${t("Prix de clôture : {0}", [formatPrice(closePrice, lang)])}`,
+    ].join("\n"),
+    url: `${lang === "en" ? "/en" : ""}/live?strategy=${encodeURIComponent(strategyId)}`,
+  };
+}
+
 interface DueAlert {
   id: string;
   user_id: string;
@@ -165,8 +182,9 @@ interface DueAlert {
   json: Strategy;
   last_bar: string | null;
   last_error: string | null;
-  chat_id: string;
-  lang: string;
+  chat_id: string | null;
+  lang: string | null;
+  has_push: boolean;
   rank: string;
 }
 
@@ -219,13 +237,15 @@ async function evaluateCloses(strategy: Strategy, now: number, after: number) {
 export async function runAlertChecks(now = Date.now()) {
   const due = await query<DueAlert>(
     `SELECT a.id, a.user_id, u.email, u."emailVerified" AS email_verified, p.plan, a.strategy_id, s.json, a.last_bar, a.last_error, t.chat_id, t.lang,
+            EXISTS (SELECT 1 FROM push_devices d WHERE d.user_id = a.user_id) AS has_push,
             row_number() OVER (PARTITION BY a.user_id ORDER BY a.created_at) AS rank
      FROM alerts a
      JOIN strategies s ON s.id = a.strategy_id
      JOIN "user" u ON u.id = a.user_id
-     JOIN telegram_links t ON t.user_id = a.user_id
+     LEFT JOIN telegram_links t ON t.user_id = a.user_id
      LEFT JOIN plans p ON p.user_id = a.user_id
-     WHERE a.enabled`,
+     WHERE a.enabled
+       AND (t.chat_id IS NOT NULL OR EXISTS (SELECT 1 FROM push_devices d WHERE d.user_id = a.user_id))`,
   );
   let sent = 0;
   for (const a of due) {
@@ -255,7 +275,17 @@ export async function runAlertChecks(now = Date.now()) {
       }
       if (lastBar <= Number(a.last_bar)) continue;
       for (const c of closes) {
-        await sendMessage(a.chat_id, alertMessage(strategy, a.strategy_id, c.signals, c.barTime + ms, c.close, hasLang(a.lang) ? a.lang : "fr"));
+        // Telegram and the phone app each get the signal; one channel failing doesn't hold the other back.
+        if (a.chat_id !== null) {
+          try {
+            await sendMessage(a.chat_id, alertMessage(strategy, a.strategy_id, c.signals, c.barTime + ms, c.close, a.lang && hasLang(a.lang) ? a.lang : "fr"));
+          } catch (e) {
+            if (!(e instanceof TelegramError && e.chatGone)) throw e;
+            await unlinkChat(Number(a.chat_id));
+            a.chat_id = null;
+          }
+        }
+        if (a.has_push) await pushToUser(a.user_id, (lang) => alertPush(strategy, a.strategy_id, c.signals, c.barTime + ms, c.close, lang));
         sent++;
         // Saved message by message: if the next one fails, this one isn't sent again.
         await query("UPDATE alerts SET last_bar = $2, last_signal_at = now() WHERE id = $1", [a.id, c.barTime]);

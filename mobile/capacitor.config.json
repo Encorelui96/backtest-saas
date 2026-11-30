@@ -7,5 +7,14 @@
   "server": {
     "url": "https://backtestlab.fr",
     "errorPath": "offline.html"
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    }
   }
 }
