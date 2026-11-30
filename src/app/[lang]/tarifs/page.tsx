@@ -76,7 +76,7 @@ export default async function TarifsPage({ params }: PageProps<"/[lang]/tarifs">
         <p className="mt-4 text-xs text-muted">
           {t("Voir aussi les ")}
           <Link href="/conditions" className="underline hover:text-fg">
-            {t("conditions d'utilisation")}
+            {t("conditions d'utilisation et de vente")}
           </Link>
           .
         </p>

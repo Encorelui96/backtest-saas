@@ -11,8 +11,8 @@ const Body = z.object({ account: z.string().trim().min(3).max(200), plan: z.enum
 
 /**
  * Gives an account an offer by hand (e-mail or account id): a tester, a partner, a customer
- * who paid another way. "free" takes a given offer back. Admins only. Online payment will
- * write the same table (plans) through Stripe's webhook.
+ * who paid another way. "free" takes a given offer back. Admins only. Stripe's webhook writes the
+ * same table with source 'stripe'; an offer given here (source 'admin') stays when a subscription ends.
  */
 export async function POST(req: Request) {
   return handle(async () => {
@@ -22,8 +22,8 @@ export async function POST(req: Request) {
     const user = await queryOne<{ id: string; email: string }>(`SELECT id, email FROM "user" WHERE id = $1 OR lower(email) = lower($1)`, [account]);
     if (!user) throw new UserError("Aucun compte avec cet e-mail ou cet identifiant.");
     await query(
-      `INSERT INTO plans (user_id, plan, updated_at) VALUES ($1, $2, now())
-       ON CONFLICT (user_id) DO UPDATE SET plan = EXCLUDED.plan, updated_at = now()`,
+      `INSERT INTO plans (user_id, plan, source, updated_at) VALUES ($1, $2, 'admin', now())
+       ON CONFLICT (user_id) DO UPDATE SET plan = EXCLUDED.plan, source = 'admin', updated_at = now()`,
       [user.id, plan],
     );
     console.log(`[admin] offre ${plan} appliquée au compte ${user.id} par ${admin.id}`);

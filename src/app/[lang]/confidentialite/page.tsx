@@ -50,6 +50,10 @@ function French() {
           <li>
             <strong>Tes réponses</strong>, si tu en donnes : la question de satisfaction, les offres qui t&apos;intéressent dans la page Tarifs et les paires que tu demandes.
           </li>
+          <li>
+            <strong>Tes achats</strong>, si tu prends une offre payante ou une recharge : l&apos;offre, son état (en cours, résiliée), sa date de renouvellement, et la date
+            à laquelle tu as accepté les conditions de vente. Ta carte bancaire n&apos;arrive jamais chez nous : tu la saisis sur la page de paiement de Stripe.
+          </li>
         </ul>
         <p>
           Le choix Simple / Avancé est gardé dans ton navigateur et n&apos;est jamais envoyé au serveur.
@@ -60,6 +64,7 @@ function French() {
         <ul>
           <li>Faire fonctionner le service que tu demandes : ton compte, tes tests, tes rapports (exécution du contrat).</li>
           <li>T&apos;écrire quand un test de plus de 2 minutes se termine ou échoue : tu peux le désactiver dans Compte (intérêt légitime).</li>
+          <li>Encaisser tes paiements et tenir la comptabilité (exécution du contrat, obligation légale).</li>
           <li>Protéger le service : limiter les tentatives de connexion et les abus, appliquer les quotas (intérêt légitime).</li>
           <li>
             L&apos;améliorer : des statistiques internes, comme la part des inscrits qui lancent un premier test, calculées sur l&apos;ensemble des comptes (intérêt
@@ -97,6 +102,10 @@ function French() {
             <strong>Resend</strong> envoie les e-mails du service : il reçoit ton adresse et le contenu du message, comme les résultats clés d&apos;un test terminé.
           </li>
           <li>
+            <strong>Stripe</strong> (Stripe Payments Europe, Irlande) encaisse les paiements : il reçoit ton e-mail, ton nom, les données de ta carte et l&apos;offre
+            achetée, t&apos;envoie les reçus et factures, et traite aussi ces données pour ses propres obligations (lutte contre la fraude et le blanchiment).
+          </li>
+          <li>
             <strong>Google</strong>, si tu te connectes avec ton compte Google : Google nous transmet ton adresse e-mail et ton nom, et sait que tu te connectes à Backtest
             Lab. Rien d&apos;autre ne lui est envoyé.
           </li>
@@ -120,7 +129,7 @@ function French() {
           </li>
         </ul>
         <p>
-          {HOST.name}, Resend, Anthropic et Google sont des sociétés américaines. Les transferts éventuels hors de l&apos;Union européenne sont encadrés par les garanties prévues par le
+          {HOST.name}, Resend, Anthropic et Google sont des sociétés américaines, comme la maison mère de Stripe. Les transferts éventuels hors de l&apos;Union européenne sont encadrés par les garanties prévues par le
           RGPD (clauses contractuelles types de la Commission européenne ou cadre de protection des données UE–États-Unis), selon les engagements de chaque prestataire.
         </p>
       </Section>
@@ -130,6 +139,10 @@ function French() {
           Tant que ton compte existe. Quand tu le supprimes, ton compte, tes stratégies, tes backtests, ton journal de trading et ton historique d&apos;utilisation sont effacés immédiatement de la
           base. Les copies de sauvegarde de l&apos;hébergeur disparaissent ensuite au fil de leur renouvellement. Les rapports de backtest sont gardés jusqu&apos;à 200 par
           compte : au-delà, les plus anciens sont supprimés, sauf ceux que tu as nommés ou partagés, et ceux d&apos;une stratégie en favori.
+        </p>
+        <p>
+          Les factures et les données de paiement nécessaires à la comptabilité sont gardées 10 ans chez Stripe, comme la loi l&apos;exige (article L123-22 du Code de
+          commerce), même après la suppression du compte. Un abonnement en cours est arrêté au moment où tu supprimes ton compte.
         </p>
       </Section>
 
@@ -188,6 +201,10 @@ function English() {
           <li>
             <strong>Your answers</strong>, if you give any: the satisfaction question, the plans you&apos;re interested in on the Pricing page and the pairs you request.
           </li>
+          <li>
+            <strong>Your purchases</strong>, if you take a paid plan or a recharge: the plan, its state (running, cancelled), its renewal date, and the date you accepted
+            the terms of sale. Your card never reaches us: you enter it on Stripe&apos;s payment page.
+          </li>
         </ul>
         <p>The Simple / Advanced choice is kept in your browser and is never sent to the server.</p>
       </Section>
@@ -196,6 +213,7 @@ function English() {
         <ul>
           <li>Running the service you ask for: your account, your tests, your reports (performance of the contract).</li>
           <li>Writing to you when a test of more than 2 minutes ends or fails: you can turn this off in Account (legitimate interest).</li>
+          <li>Collecting your payments and keeping the accounts (performance of the contract, legal obligation).</li>
           <li>Protecting the service: limiting sign-in attempts and abuse, applying quotas (legitimate interest).</li>
           <li>Improving it: internal statistics, such as the share of sign-ups who run a first test, computed over all accounts (legitimate interest).</li>
         </ul>
@@ -229,6 +247,10 @@ function English() {
             <strong>Resend</strong> sends the service&apos;s emails: it receives your address and the content of the message, such as the key results of a finished test.
           </li>
           <li>
+            <strong>Stripe</strong> (Stripe Payments Europe, Ireland) collects the payments: it receives your email, your name, your card details and the plan bought,
+            sends you the receipts and invoices, and also processes this data for its own obligations (fraud and money-laundering prevention).
+          </li>
+          <li>
             <strong>Google</strong>, if you sign in with your Google account: Google sends us your email address and name, and knows you sign in to Backtest Lab. Nothing
             else is sent to it.
           </li>
@@ -252,7 +274,7 @@ function English() {
           </li>
         </ul>
         <p>
-          {HOST.name}, Resend, Anthropic and Google are US companies. Any transfers outside the European Union are covered by the safeguards provided for by the GDPR (the European
+          {HOST.name}, Resend, Anthropic and Google are US companies, as is Stripe&apos;s parent company. Any transfers outside the European Union are covered by the safeguards provided for by the GDPR (the European
           Commission&apos;s standard contractual clauses or the EU–US Data Privacy Framework), according to each provider&apos;s commitments.
         </p>
       </Section>
@@ -262,6 +284,10 @@ function English() {
           As long as your account exists. When you delete it, your account, your strategies, your backtests, your trading journal and your usage history are erased from the database at once.
           The host&apos;s backup copies then disappear as they are renewed. Backtest reports are kept up to 200 per account: beyond that, the oldest are deleted, except
           those you named or shared, and those of a favourite strategy.
+        </p>
+        <p>
+          Invoices and the payment data needed for the accounts are kept for 10 years at Stripe, as the law requires (article L123-22 of the French Commercial Code), even
+          after the account is deleted. A running subscription is stopped when you delete your account.
         </p>
       </Section>
 

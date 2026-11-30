@@ -82,7 +82,28 @@ function rows(): { label: string; values: (string | boolean)[] }[] {
   ];
 }
 
-/** Four offers, Trader highlighted, then the one on quote; paid offers record interest until online payment opens. */
+interface BillingState {
+  open: boolean;
+  test: boolean;
+  subscription: { plan: PlanId; billing: Billing; status: string; periodEnd: string | null; cancelAtPeriodEnd: boolean } | null;
+}
+
+/** The box ticked before paying: the terms of sale, and immediate access (what it means for the withdrawal right). */
+function Consent({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  const tl = useT();
+  return (
+    <label className="flex items-start gap-2 rounded-lg border border-line bg-panel p-3 text-xs sm:text-sm">
+      <input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--color-accent)]" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span>
+        {tl("J'accepte les")}{" "}
+        <Link href="/conditions#vente" className="text-accent hover:underline">
+          {tl("conditions de vente")}</Link>{" "}
+        {tl("et je demande l'accès immédiat. Pour une recharge, je renonce à mon droit de rétractation dès qu'elle est livrée ; pour un abonnement, si je me rétracte dans les 14 jours, je ne paie que la part déjà utilisée.")}</span>
+    </label>
+  );
+}
+
+/** Four offers, Trader highlighted, then the one on quote; paid offers record interest until online payment opens, then go to Stripe. */
 export function Pricing() {
   const tl = useT();
   const { data: session } = authClient.useSession();
@@ -90,14 +111,18 @@ export function Pricing() {
   const [current, setCurrent] = useState<PlanId | null>(null);
   const [wanted, setWanted] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [pay, setPay] = useState<BillingState>({ open: false, test: false, subscription: null });
+  const [consent, setConsent] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const range = challengeRange();
 
   useEffect(() => {
     if (!session) return;
-    api<{ usage: { plan: { id: PlanId } } | null; interests: string[] }>("/api/me")
+    api<{ usage: { plan: { id: PlanId } } | null; interests: string[]; billing?: BillingState }>("/api/me")
       .then((m) => {
         setCurrent(m.usage?.plan.id ?? null);
         setWanted(m.interests);
+        if (m.billing) setPay(m.billing);
       })
       .catch(() => {});
   }, [session]);
@@ -111,6 +136,27 @@ export function Pricing() {
       setError((e as Error).message);
     }
   };
+
+  /** Sends the browser to Stripe: its payment page, or the subscription page to change offer. */
+  const go = async (key: string, url: string, body: unknown) => {
+    setError(null);
+    if (url.endsWith("/checkout") && !consent) {
+      setError(tl("Coche la case des conditions de vente pour continuer."));
+      return;
+    }
+    setBusy(key);
+    try {
+      const r = await api<{ url: string }>(url, { json: body });
+      window.location.assign(r.url);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(null);
+    }
+  };
+  const buy = (plan: PlanId) => go(plan, "/api/billing/checkout", { plan, billing, consent: true });
+  const buyPack = (pack: PackId) => go(`pack:${pack}`, "/api/billing/checkout", { pack, consent: true });
+  const manage = () => go("portal", "/api/billing/portal", {});
+  const sub = pay.subscription;
 
   const wantPack = async (pack: PackId) => {
     setError(null);
@@ -138,8 +184,16 @@ export function Pricing() {
         ))}
       </div>
 
-      <Alert tone="info">
-        {tl("Le paiement en ligne n'est pas encore ouvert. Clique sur « Je veux cette offre » : c'est ce qui décidera quand l'ouvrir, et tu ne paies rien aujourd'hui.")}</Alert>
+      {pay.open ? (
+        pay.test && (
+          <Alert tone="warn">
+            {tl("Mode test, visible des administrateurs seulement : aucun paiement réel. Carte 4242 4242 4242 4242, une date future et n'importe quel code.")}</Alert>
+        )
+      ) : (
+        <Alert tone="info">
+          {tl("Le paiement en ligne n'est pas encore ouvert. Clique sur « Je veux cette offre » : c'est ce qui décidera quand l'ouvrir, et tu ne paies rien aujourd'hui.")}</Alert>
+      )}
+      {pay.open && !sub && <Consent checked={consent} onChange={setConsent} />}
       {error && <Alert tone="error">{error}</Alert>}
 
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
@@ -180,8 +234,23 @@ export function Pricing() {
                     <Link href="/connexion?mode=signup" className="block rounded-md border border-line px-4 py-2 text-center font-medium hover:border-accent">
                       {tl("Commencer gratuitement")}</Link>
                   )
+                ) : pay.open && sub ? (
+                  sub.plan === p.id ? (
+                    <button onClick={manage} disabled={busy !== null} className="w-full rounded-md border border-line px-4 py-2 text-sm font-medium hover:border-accent disabled:opacity-60">
+                      {tl("Ton offre actuelle · gérer")}</button>
+                  ) : (
+                    <button onClick={manage} disabled={busy !== null} className="w-full rounded-md border border-line px-4 py-2 font-medium hover:border-accent disabled:opacity-60">
+                      {tl("Changer pour cette offre")}</button>
+                  )
                 ) : current === p.id ? (
                   <p className="text-center text-sm text-muted">{tl("Ton offre actuelle")}</p>
+                ) : pay.open ? (
+                  <button
+                    onClick={() => buy(p.id)}
+                    disabled={busy !== null}
+                    className={`w-full rounded-md px-4 py-2 font-medium disabled:opacity-60 ${featured ? "bg-accent text-white hover:brightness-110" : "border border-line hover:border-accent"}`}
+                  >
+                    {busy === p.id ? tl("Ouverture du paiement…") : tl("Choisir {0}", [tl(p.label)])}</button>
                 ) : wanted.includes(p.id) ? (
                   <p className="text-center text-sm text-up">{tl("C'est noté ✓ Merci, ton choix compte pour l'ouverture.")}</p>
                 ) : session ? (
@@ -281,6 +350,11 @@ export function Pricing() {
         <h2 className="text-lg font-semibold">{tl("Recharges")}</h2>
         <p className="mt-1 text-sm text-muted">
           {tl("Ton quota du mois est épuisé avant la fin du mois ? Ajoute des crédits à l'unité, sans changer d'offre. Ils servent une fois le quota mensuel utilisé, et ils n'expirent pas. Un backtest qui échoue te rend son crédit.")}</p>
+        {pay.open && sub && (
+          <div className="mt-3">
+            <Consent checked={consent} onChange={setConsent} />
+          </div>
+        )}
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
           {PACKS.map((p) => {
             const id = `pack:${p.id}`;
@@ -290,7 +364,10 @@ export function Pricing() {
                 <div className="num mt-1 text-2xl font-semibold">{euros(p.price)}</div>
                 <p className="text-xs text-muted">{p.id === "combo" ? tl("au lieu de {0}", [euros(PACKS[0].price + PACKS[1].price)]) : "paiement unique"}</p>
                 <div className="mt-3 flex-1" />
-                {wanted.includes(id) ? (
+                {pay.open ? (
+                  <button onClick={() => buyPack(p.id)} disabled={busy !== null} className="rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:border-accent disabled:opacity-60">
+                    {busy === id ? tl("Ouverture du paiement…") : tl("Acheter")}</button>
+                ) : wanted.includes(id) ? (
                   <p className="text-sm text-up">{tl("C'est noté ✓")}</p>
                 ) : session ? (
                   <button onClick={() => wantPack(p.id)} className="rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:border-accent">
