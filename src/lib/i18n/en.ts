@@ -2166,6 +2166,9 @@ export const EN: Record<string, string> = {
   "Stop et objectif surveillés dans la bougie ; si les deux sont touchés dans la même bougie, le test compte le stop.": "Stop and target watched within the candle; if both are hit in the same candle, the test counts the stop.",
   "Aucune règle : ce sens ne prend aucun trade.": "No rule: this side takes no trades.",
   "ou bien": "or else",
+  "Une autre question ?": "Another question?",
+  "Écris-nous à ": "Write to us at ",
+  " : on te répond par e-mail, en général sous 48 heures.": ": we answer by email, usually within 48 hours.",
   "Un nouveau logo": "A new logo",
   "Le L bleu dessine les axes d'un graphique et le B se pose devant. Tu le retrouves en haut du site, dans l'onglet de ton navigateur et sur l'écran d'accueil de ton téléphone.":
     "The blue L draws a chart's axes and the B stands in front of it. You'll find it at the top of the site, in your browser tab and on your phone's home screen.",

@@ -3,6 +3,7 @@ import { Link } from "@/lib/client/i18n";
 import { LegalPage, Section } from "@/components/legal-page";
 import { FAQ_CONTENT } from "@/lib/learn/faq";
 import { pageLang } from "@/lib/i18n/page";
+import { EDITOR } from "@/lib/legal";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/questions">): Promise<Metadata> {
   const { t } = await pageLang(params);
@@ -59,6 +60,16 @@ export default async function QuestionsPage({ params }: PageProps<"/[lang]/quest
         </Link>
         .
       </p>
+
+      <Section title={t("Une autre question ?")}>
+        <p>
+          {t("Écris-nous à ")}
+          <a href={`mailto:${EDITOR.email}`} className="text-accent hover:underline">
+            {EDITOR.email}
+          </a>
+          {t(" : on te répond par e-mail, en général sous 48 heures.")}
+        </p>
+      </Section>
     </LegalPage>
   );
 }
