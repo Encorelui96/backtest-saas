@@ -1707,6 +1707,7 @@ export const EN: Record<string, string> = {
   "Ton journal a atteint {0} trades : écris-nous pour aller plus loin.": "Your journal has reached {0} trades: write to us to go further.",
   "Trop de changements d'affilée dans le journal : attends une minute.": "Too many changes in a row in the journal: wait a minute.",
   "27 novembre 2026": "November 27, 2026",
+  "30 novembre 2026": "November 30, 2026",
   "Résultat : {0}": "Result: {0}",
   // Trading journal, step 2
   "Comptes et plan": "Accounts and plan",
@@ -2165,6 +2166,12 @@ export const EN: Record<string, string> = {
   "Stop et objectif surveillés dans la bougie ; si les deux sont touchés dans la même bougie, le test compte le stop.": "Stop and target watched within the candle; if both are hit in the same candle, the test counts the stop.",
   "Aucune règle : ce sens ne prend aucun trade.": "No rule: this side takes no trades.",
   "ou bien": "or else",
+  "Une autre question ?": "Another question?",
+  "Écris-nous à ": "Write to us at ",
+  " : on te répond par e-mail, en général sous 48 heures.": ": we answer by email, usually within 48 hours.",
+  "Un nouveau logo": "A new logo",
+  "Le L bleu dessine les axes d'un graphique et le B se pose devant. Tu le retrouves en haut du site, dans l'onglet de ton navigateur et sur l'écran d'accueil de ton téléphone.":
+    "The blue L draws a chart's axes and the B stands in front of it. You'll find it at the top of the site, in your browser tab and on your phone's home screen.",
   "Le résumé de ta stratégie dans chaque rapport": "Your strategy's summary in every report",
   "Un nouvel onglet « Stratégie », après « Challenge prop firm », montre les règles testées sans ouvrir l'éditeur : quand acheter ou vendre, le stop, l'objectif, la taille des positions, les heures et les frais du test. « Copier le résumé » les met dans tes notes ou ton journal, pour suivre la stratégie à la main en réel.": "A new “Strategy” tab, after “Prop firm challenge”, shows the tested rules without opening the editor: when to buy or sell, the stop, the target, position sizing, hours and the test's costs. “Copy the summary” puts them in your notes or journal, to follow the strategy by hand for real.",
   "{0} %": "{0}%",

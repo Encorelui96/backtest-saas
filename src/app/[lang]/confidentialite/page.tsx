@@ -75,6 +75,14 @@ function French() {
         </p>
       </Section>
 
+      <Section title="L'application iPhone et Android">
+        <p>
+          L&apos;application Backtest Lab affiche ce site : elle collecte les mêmes données que lui, rien de plus. Elle n&apos;utilise ni identifiant publicitaire, ni
+          localisation, ni contacts, ni photos, et ne te suit pas d&apos;une app à l&apos;autre. Apple et Google, qui la distribuent, appliquent leurs propres règles aux
+          téléchargements et aux rapports de plantage que tu choisis de partager avec eux.
+        </p>
+      </Section>
+
       <Section title="Qui d'autre les voit">
         <ul>
           <li>
@@ -82,6 +90,10 @@ function French() {
           </li>
           <li>
             <strong>Resend</strong> envoie les e-mails du service : il reçoit ton adresse et le contenu du message, comme les résultats clés d&apos;un test terminé.
+          </li>
+          <li>
+            <strong>Google</strong>, si tu te connectes avec ton compte Google : Google nous transmet ton adresse e-mail et ton nom, et sait que tu te connectes à Backtest
+            Lab. Rien d&apos;autre ne lui est envoyé.
           </li>
           <li>
             <strong>Anthropic</strong> (l&apos;IA Claude) reçoit le texte de stratégie que tu demandes de traduire, et les captures d&apos;écran que tu donnes au journal
@@ -103,7 +115,7 @@ function French() {
           </li>
         </ul>
         <p>
-          {HOST.name}, Resend et Anthropic sont des sociétés américaines. Les transferts éventuels hors de l&apos;Union européenne sont encadrés par les garanties prévues par le
+          {HOST.name}, Resend, Anthropic et Google sont des sociétés américaines. Les transferts éventuels hors de l&apos;Union européenne sont encadrés par les garanties prévues par le
           RGPD (clauses contractuelles types de la Commission européenne ou cadre de protection des données UE–États-Unis), selon les engagements de chaque prestataire.
         </p>
       </Section>
@@ -191,6 +203,13 @@ function English() {
         </p>
       </Section>
 
+      <Section title="The iPhone and Android app">
+        <p>
+          The Backtest Lab app shows this site: it collects the same data as the site, nothing more. It uses no advertising identifier, location, contacts or photos, and
+          doesn&apos;t track you across apps. Apple and Google, who distribute it, apply their own rules to downloads and to the crash reports you choose to share with them.
+        </p>
+      </Section>
+
       <Section title="Who else sees it">
         <ul>
           <li>
@@ -198,6 +217,10 @@ function English() {
           </li>
           <li>
             <strong>Resend</strong> sends the service&apos;s emails: it receives your address and the content of the message, such as the key results of a finished test.
+          </li>
+          <li>
+            <strong>Google</strong>, if you sign in with your Google account: Google sends us your email address and name, and knows you sign in to Backtest Lab. Nothing
+            else is sent to it.
           </li>
           <li>
             <strong>Anthropic</strong> (the Claude AI) receives the strategy text you ask to translate, and the screenshots you give the journal to fill in a trade or
@@ -219,7 +242,7 @@ function English() {
           </li>
         </ul>
         <p>
-          {HOST.name}, Resend and Anthropic are US companies. Any transfers outside the European Union are covered by the safeguards provided for by the GDPR (the European
+          {HOST.name}, Resend, Anthropic and Google are US companies. Any transfers outside the European Union are covered by the safeguards provided for by the GDPR (the European
           Commission&apos;s standard contractual clauses or the EU–US Data Privacy Framework), according to each provider&apos;s commitments.
         </p>
       </Section>

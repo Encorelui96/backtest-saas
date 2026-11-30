@@ -6,6 +6,7 @@ import { authClient } from "@/lib/client/auth-client";
 import { api } from "@/lib/client/api";
 import { signedInHint } from "@/lib/signed-in-hint";
 import { JOURNAL_CHANGED } from "./journal-shared";
+import { LogoMark } from "./logo-mark";
 import { LevelToggle } from "./learn";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -63,6 +64,7 @@ export function Nav() {
       <header className="sticky top-0 z-20 border-b border-line bg-panel/95 pt-[env(safe-area-inset-top)] backdrop-blur">
         <nav className="mx-auto flex min-h-14 max-w-7xl items-center justify-between gap-2 px-3 py-3 text-sm sm:px-4">
           <Link href="/" className="font-semibold text-fg">
+            <LogoMark className="mr-1.5 inline-block h-[1.2em] w-auto align-[-0.25em]" />
             {tl("Backtest")}<span className="text-accent">{tl("Lab")}</span>
           </Link>
           <div className="flex items-center gap-2 sm:gap-4">
@@ -90,6 +92,7 @@ export function Nav() {
       <header className="sticky top-0 z-20 border-b border-line bg-panel/95 pt-[env(safe-area-inset-top)] backdrop-blur">
         <nav className="mx-auto flex min-h-14 max-w-7xl items-center gap-4 px-4 py-3 text-sm lg:gap-6">
           <Link href="/" className="font-semibold text-fg">
+            <LogoMark className="mr-1.5 inline-block h-[1.2em] w-auto align-[-0.25em]" />
             {tl("Backtest")}<span className="text-accent">{tl("Lab")}</span>
           </Link>
           {LINKS.map((l) => (
@@ -130,7 +133,8 @@ export function NavFallback() {
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-panel pt-[env(safe-area-inset-top)]">
       <nav className="mx-auto flex min-h-14 max-w-7xl items-center px-4 py-3 text-sm font-semibold">
-        {tl("Backtest")}<span className="text-accent">{tl("Lab")}</span>
+        <LogoMark className="mr-1.5 inline-block h-[1.2em] w-auto align-[-0.25em]" />
+            {tl("Backtest")}<span className="text-accent">{tl("Lab")}</span>
       </nav>
     </header>
   );
