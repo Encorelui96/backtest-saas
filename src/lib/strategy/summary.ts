@@ -124,8 +124,8 @@ export function strategySummary(s: Strategy, config: BacktestConfig | null, peri
   if (config) {
     test.push({ label: t("Capital de départ"), value: money(config.initialCapital) });
     test.push({ label: t("Frais"), value: t("{0} % par côté", [n(config.feePercent)]) });
-    if (config.spreadPercent) test.push({ label: t("Spread"), value: `${n(config.spreadPercent)} %` });
-    if (config.slippagePercent) test.push({ label: t("Glissement"), value: `${n(config.slippagePercent)} %` });
+    if (config.spreadPercent) test.push({ label: t("Spread"), value: t("{0} %", [n(config.spreadPercent)]) });
+    if (config.slippagePercent) test.push({ label: t("Glissement"), value: t("{0} %", [n(config.slippagePercent)]) });
     if (config.fundingPercentPer8h) test.push({ label: t("Financement"), value: t("{0} % par 8 h", [n(config.fundingPercentPer8h)]) });
   }
 

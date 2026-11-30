@@ -2167,4 +2167,5 @@ export const EN: Record<string, string> = {
   "ou bien": "or else",
   "Le résumé de ta stratégie dans chaque rapport": "Your strategy's summary in every report",
   "Un nouvel onglet « Stratégie », après « Challenge prop firm », montre les règles testées sans ouvrir l'éditeur : quand acheter ou vendre, le stop, l'objectif, la taille des positions, les heures et les frais du test. « Copier le résumé » les met dans tes notes ou ton journal, pour suivre la stratégie à la main en réel.": "A new “Strategy” tab, after “Prop firm challenge”, shows the tested rules without opening the editor: when to buy or sell, the stop, the target, position sizing, hours and the test's costs. “Copy the summary” puts them in your notes or journal, to follow the strategy by hand for real.",
+  "{0} %": "{0}%",
 };

@@ -14,16 +14,20 @@ export function StrategyPanel({ name, strategy, config, period }: { name: string
   const tl = useT();
   const n = (x: number) => x.toLocaleString(formatLocale(), { maximumFractionDigits: 4 });
   const s = strategySummary(strategy, config, period, { t: tl, n, money, date: (x) => date(x, false) });
-  const [copied, setCopied] = useState<"yes" | "no" | null>(null);
+  const [copied, setCopied] = useState(false);
+  // When the browser refuses the clipboard, the text shows in a box to copy by hand.
+  const [manual, setManual] = useState<string | null>(null);
 
   const copy = async () => {
+    const text = summaryText(name, strategy.description, s, tl);
     try {
-      await navigator.clipboard.writeText(summaryText(name, strategy.description, s, tl));
-      setCopied("yes");
+      await navigator.clipboard.writeText(text);
+      setManual(null);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
     } catch {
-      setCopied("no");
+      setManual(text);
     }
-    setTimeout(() => setCopied(null), 2500);
   };
 
   return (
@@ -32,13 +36,18 @@ export function StrategyPanel({ name, strategy, config, period }: { name: string
         title={tl("Résumé de la stratégie")}
         actions={
           <Button variant="ghost" onClick={copy}>
-            {copied === "yes" ? tl("Copié ✓") : tl("Copier le résumé")}
+            {copied ? tl("Copié ✓") : tl("Copier le résumé")}
           </Button>
         }
       >
         {strategy.description.trim() && <p className="mb-3 whitespace-pre-line text-sm text-fg/85">{strategy.description.trim()}</p>}
         <Lines lines={s.about} />
-        {copied === "no" && <p className="mt-2 text-xs text-down">{tl("Copie impossible ici : sélectionne le texte à la main.")}</p>}
+        {manual && (
+          <div className="mt-3 flex flex-col gap-1">
+            <p className="text-xs text-muted">{tl("Copie impossible ici : sélectionne le texte à la main.")}</p>
+            <textarea readOnly value={manual} rows={10} onFocus={(e) => e.currentTarget.select()} className="w-full font-mono text-xs" />
+          </div>
+        )}
       </Card>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -105,7 +114,7 @@ function Rules({ rule }: { rule: Rule }) {
               <ul className="flex flex-col gap-1 rounded-md border border-line bg-bg/40 px-3 py-2 text-sm">
                 {g.map((c, j) => (
                   <li key={j} className="num">
-                    {j > 0 && <span className="mr-1 text-xs text-muted">{tl("et")}</span>}
+                    {j > 0 && <span className="mr-1 text-xs text-muted">{tl("et")} </span>}
                     {c}
                   </li>
                 ))}
