@@ -2170,6 +2170,14 @@ export const EN: Record<string, string> = {
   "Écris-nous à ": "Write to us at ",
   " : on te répond par e-mail, en général sous 48 heures.": ": we answer by email, usually within 48 hours.",
   "Notifications": "Notifications",
+  "Envoyer une notification de test": "Send a test notification",
+  "Notification envoyée ✓": "Notification sent ✓",
+  "Attends une minute avant un nouvel essai.": "Wait a minute before trying again.",
+  "L'envoi des notifications n'est pas encore configuré sur le serveur.": "Sending notifications isn't set up on the server yet.",
+  "Aucun téléphone n'a reçu la notification. Désactive puis réactive les notifications, et réessaie.":
+    "No phone received the notification. Turn notifications off and on again, then retry.",
+  "Les notifications marchent sur ce téléphone. Tu en recevras à la fin d'un backtest long et à chaque signal de tes alertes.":
+    "Notifications work on this phone. You'll get one when a long backtest finishes and at each signal from your alerts.",
   "Reçois une notification sur ce téléphone quand un backtest long est terminé et quand une de tes alertes donne un signal.":
     "Get a notification on this phone when a long backtest finishes and when one of your alerts gives a signal.",
   "✅ Activées sur ce téléphone": "✅ On for this phone",

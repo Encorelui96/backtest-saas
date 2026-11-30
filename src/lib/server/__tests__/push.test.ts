@@ -1,10 +1,11 @@
+import { createPrivateKey, generateKeyPairSync } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 const db = vi.hoisted(() => ({ query: vi.fn(async (..._args: unknown[]) => [] as unknown[]), queryOne: vi.fn(async (..._args: unknown[]) => null) }));
 vi.mock("../db", () => db);
 
-import { TOKEN_RE, pushEnabled, pushToUser } from "../push";
+import { TOKEN_RE, pemOf, pushEnabled, pushToUser } from "../push";
 
 describe("push notifications", () => {
   afterEach(() => vi.unstubAllEnvs());
@@ -31,5 +32,15 @@ describe("push notifications", () => {
     expect(TOKEN_RE.test("a1".repeat(32))).toBe(true);
     expect(TOKEN_RE.test("a".repeat(63))).toBe(false);
     expect(TOKEN_RE.test("not-a-token")).toBe(false);
+  });
+
+  it("reads the .p8 key however it was pasted", () => {
+    const { privateKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+    const pem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
+    const pastes = [pem, pem.replace(/\n/g, " "), pem.replace(/\n/g, ""), pem.replace(/\n/g, "\\n"), pem.replace(/\n/g, "\r\n"), `  ${pem}  `];
+    for (const paste of pastes) {
+      const key = createPrivateKey(pemOf(paste));
+      expect(key.export({ type: "pkcs8", format: "pem" })).toBe(pem);
+    }
   });
 });
