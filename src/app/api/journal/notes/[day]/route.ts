@@ -7,7 +7,7 @@ import { Day, NoteInput, deleteNote, saveNote } from "@/lib/server/journal-media
 export async function PUT(req: Request, ctx: RouteContext<"/api/journal/notes/[day]">) {
   return handle(async () => {
     const user = await requireUser(req.headers);
-    limitJournal(user.id);
+    await limitJournal(user.id);
     const day = Day.parse((await ctx.params).day);
     return Response.json({ note: await saveNote(user.id, day, NoteInput.parse(await req.json()).text) });
   });
@@ -16,7 +16,7 @@ export async function PUT(req: Request, ctx: RouteContext<"/api/journal/notes/[d
 export async function DELETE(req: Request, ctx: RouteContext<"/api/journal/notes/[day]">) {
   return handle(async () => {
     const user = await requireUser(req.headers);
-    limitJournal(user.id);
+    await limitJournal(user.id);
     await deleteNote(user.id, Day.parse((await ctx.params).day));
     return Response.json({ ok: true });
   });

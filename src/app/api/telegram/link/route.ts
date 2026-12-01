@@ -8,7 +8,7 @@ import { limitPerMinute } from "@/lib/server/rate-limit";
 export async function POST(req: Request) {
   return handle(async () => {
     const user = await requireUser(req.headers);
-    limitPerMinute(user.id, "telegram-link", 5);
+    await limitPerMinute(user.id, "telegram-link", 5);
     return Response.json({ url: await createLinkUrl(user.id, langOf(req)) });
   });
 }

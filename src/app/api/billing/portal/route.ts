@@ -11,7 +11,7 @@ export async function POST(req: Request) {
     const user = await requireUser(req.headers);
     if (await requestInApp()) throw new UserError("La gestion de l'abonnement se fait sur le site backtestlab.fr, pas dans l'app.");
     if (!stripeEnabled()) throw new UserError("Le paiement en ligne n'est pas encore ouvert.");
-    limitPerMinute(user.id, "billing-portal", 10, "Trop de demandes d'affilée : attends une minute.");
+    await limitPerMinute(user.id, "billing-portal", 10, "Trop de demandes d'affilée : attends une minute.");
     const url = await createPortal(user, langOf(req) === "en" ? "en" : "fr");
     if (!url) throw new UserError("Aucun abonnement ni achat sur ce compte.");
     return Response.json({ url });

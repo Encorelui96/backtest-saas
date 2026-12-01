@@ -7,7 +7,7 @@ import { ImageInput, addImage, imageUsage } from "@/lib/server/journal-media";
 export async function POST(req: Request) {
   return handle(async () => {
     const user = await requireUser(req.headers);
-    limitJournal(user.id);
+    await limitJournal(user.id);
     const id = await addImage(user, ImageInput.parse(await req.json()));
     return Response.json({ id, images: await imageUsage(user) });
   });

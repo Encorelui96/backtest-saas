@@ -14,7 +14,7 @@ const PER_MINUTE = 120;
 export async function GET(req: NextRequest) {
   return handle(async () => {
     const user = await requireUser(req.headers);
-    limitPerMinute(user.id, "candles", PER_MINUTE);
+    await limitPerMinute(user.id, "candles", PER_MINUTE);
     const p = req.nextUrl.searchParams;
     const symbol = (p.get("symbol") ?? "").toUpperCase();
     const interval = p.get("interval") as Interval;

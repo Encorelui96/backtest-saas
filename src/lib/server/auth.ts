@@ -6,6 +6,7 @@ import { magicLink, twoFactor } from "better-auth/plugins";
 import { isPasswordCompromised } from "better-auth/plugins/haveibeenpwned";
 import { Resend } from "resend";
 import { pool } from "./db";
+import { authRateLimitStorage } from "./rate-limit";
 import { translator, type Lang } from "@/lib/i18n";
 import { sendWelcome } from "./welcome";
 
@@ -156,10 +157,10 @@ export const auth = betterAuth({
   // better-auth only links Google to an existing account whose own address is verified (requireLocalEmailVerified,
   // on by default): an account registered with someone else's address can't capture their Google identity.
   account: { accountLinking: { enabled: true, trustedProviders: ["google"] } },
-  // In memory: there is one web instance, and no IP address is kept once the window has passed.
+  // In Postgres (rate_limits), shared by every web instance; the visitor's address is stored hashed, rows go after a few minutes.
   rateLimit: {
     enabled: true,
-    storage: "memory",
+    customStorage: authRateLimitStorage,
     window: 60,
     max: 100,
     customRules: {

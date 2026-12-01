@@ -6,7 +6,7 @@ import { TradeInput, createTrade, limitJournal } from "@/lib/server/journal";
 export async function POST(req: Request) {
   return handle(async () => {
     const user = await requireUser(req.headers);
-    limitJournal(user.id);
+    await limitJournal(user.id);
     return Response.json(await createTrade(user.id, TradeInput.parse(await req.json())));
   });
 }

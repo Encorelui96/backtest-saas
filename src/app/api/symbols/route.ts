@@ -9,7 +9,7 @@ const PER_MINUTE = 120;
 
 export async function GET(req: NextRequest) {
   return handle(async () => {
-    limitVisitor(req.headers, "symbols", PER_MINUTE);
+    await limitVisitor(req.headers, "symbols", PER_MINUTE);
     const q = (req.nextUrl.searchParams.get("q") ?? "").toUpperCase();
     // Forex, gold and the Nasdaq come first: there are few of them and they are easy to miss among Binance pairs.
     const markets = MARKETS.filter((m) => !q || m.symbol.includes(q) || q.includes(m.symbol)).map((m) => ({ symbol: m.symbol }));

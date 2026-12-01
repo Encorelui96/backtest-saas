@@ -10,7 +10,7 @@ const Body = z.object({ trades: z.array(TradeInput).min(1).max(IMPORT_BATCH) });
 export async function POST(req: Request) {
   return handle(async () => {
     const user = await requireUser(req.headers);
-    limitJournal(user.id);
+    await limitJournal(user.id);
     const { trades } = Body.parse(await req.json());
     return Response.json(await importTrades(user.id, trades));
   });

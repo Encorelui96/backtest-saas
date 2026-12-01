@@ -9,7 +9,7 @@ import { UserError } from "@/lib/server/errors";
 export async function POST(req: Request) {
   return handle(async () => {
     const user = await requireUser(req.headers);
-    limitPerMinute(user.id, "push-test", 3, "Attends une minute avant un nouvel essai.");
+    await limitPerMinute(user.id, "push-test", 3, "Attends une minute avant un nouvel essai.");
     if (!pushEnabled()) throw new UserError("L'envoi des notifications n'est pas encore configuré sur le serveur.");
     const sent = await pushToUser(user.id, (lang) => ({
       title: "Backtest Lab",

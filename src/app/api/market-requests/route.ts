@@ -11,7 +11,7 @@ const Body = z.object({ market: z.string().max(40).transform(requestedMarket).pi
 export async function POST(req: Request) {
   return handle(async () => {
     const user = await requireUser(req.headers);
-    limitPerMinute(user.id, "market-requests", 5);
+    await limitPerMinute(user.id, "market-requests", 5);
     const { market } = Body.parse(await req.json());
     await query("INSERT INTO market_requests (user_id, market) VALUES ($1, $2) ON CONFLICT DO NOTHING", [user.id, market]);
     return Response.json({ ok: true });
