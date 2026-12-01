@@ -38,8 +38,8 @@ import { limitPerMinute } from "./rate-limit";
  */
 
 /** Changes per minute: plenty for typing trades, too few for a script filling the database. */
-export function limitJournal(userId: string) {
-  limitPerMinute(userId, "journal", 60, "Trop de changements d'affilée dans le journal : attends une minute.");
+export async function limitJournal(userId: string) {
+  await limitPerMinute(userId, "journal", 60, "Trop de changements d'affilée dans le journal : attends une minute.");
 }
 
 // ---------- Input ----------

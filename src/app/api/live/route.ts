@@ -34,7 +34,7 @@ const OVERLAY = new Set<Operand["indicator"]>([
 export async function POST(req: Request) {
   return handle(async () => {
     const user = await requireUser(req.headers);
-    limitPerMinute(user.id, "live", PER_MINUTE);
+    await limitPerMinute(user.id, "live", PER_MINUTE);
     const body = Body.parse(await req.json());
     const { strategy } = normalizeStrategy(body.strategy);
     // Following a strategy live is a backtest on the latest bars: the plan's smallest unit applies. Plain charts stay open to all.

@@ -21,7 +21,7 @@ export async function GET(req: Request, ctx: RouteContext<"/api/journal/images/[
 export async function DELETE(req: Request, ctx: RouteContext<"/api/journal/images/[id]">) {
   return handle(async () => {
     const user = await requireUser(req.headers);
-    limitJournal(user.id);
+    await limitJournal(user.id);
     await deleteImage(user.id, (await ctx.params).id);
     return Response.json({ ok: true, images: await imageUsage(user) });
   });

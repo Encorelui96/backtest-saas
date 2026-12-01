@@ -110,6 +110,7 @@ npm run lint
 | `src/lib/server` | Postgres, comptes, quotas, file de calcul, bougies partagées (un bloc compressé par mois), fournisseurs de données, appel à Claude. |
 | `src/worker` | Le processus qui calcule les backtests de la file. |
 | `db/schema.sql` | Tables de l'application ; `scripts/migrate.ts` les crée avec celles de la connexion. |
+| `db/migrations/NNN_nom.sql` | Changements de la base numérotés, appliqués une seule fois chacun après `schema.sql`, dans l'ordre (table `schema_migrations`). Tout nouveau changement va dans un nouveau fichier. |
 | `src/app/api` | Routes API. |
 | `src/proxy.ts` | Contrôle de l'origine des requêtes de l'API. |
 | `src/components` | Interface. |

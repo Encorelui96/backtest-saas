@@ -25,7 +25,7 @@ export async function POST(req: Request) {
     // Nothing is sold inside the phone app (App Store rule 3.1.1): its pages never show this, the server refuses it too.
     if (await requestInApp()) throw new UserError("Le paiement se fait sur le site backtestlab.fr, pas dans l'app.");
     if (!billingOpenFor(user)) throw new UserError("Le paiement en ligne n'est pas encore ouvert.");
-    limitPerMinute(user.id, "checkout", 10, "Trop de demandes d'affilée : attends une minute.");
+    await limitPerMinute(user.id, "checkout", 10, "Trop de demandes d'affilée : attends une minute.");
     const body = Body.parse(await req.json());
     const lang = langOf(req) === "en" ? "en" : "fr";
     const item: Item = "pack" in body ? { kind: "pack", pack: body.pack } : { kind: "plan", plan: body.plan, billing: body.billing };

@@ -21,7 +21,7 @@ const Device = z.object({ token: z.string().regex(TOKEN_RE), platform: z.enum(["
 export async function POST(req: Request) {
   return handle(async () => {
     const user = await requireUser(req.headers);
-    limitPerMinute(user.id, "push-device", 10);
+    await limitPerMinute(user.id, "push-device", 10);
     const { token, platform } = Device.parse(await req.json());
     await registerDevice(user.id, token, platform, langOf(req));
     return Response.json({ ok: true });

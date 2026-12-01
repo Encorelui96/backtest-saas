@@ -35,7 +35,7 @@ async function reportJson(id: string): Promise<string | null> {
 export async function GET(req: Request, ctx: RouteContext<"/api/r/[id]">) {
   await connection();
   return handle(async () => {
-    limitVisitor(req.headers, "shared-report", PER_MINUTE);
+    await limitVisitor(req.headers, "shared-report", PER_MINUTE);
     const body = await reportJson((await ctx.params).id);
     if (body === null) return Response.json({ error: (await requestT())("Ce lien de partage n'existe pas ou a été retiré par son auteur.") }, { status: 404 });
     // A report is several MB once unpacked, and a shared link gets opened in bursts. A minute of cache

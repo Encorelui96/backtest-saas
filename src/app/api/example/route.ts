@@ -7,7 +7,7 @@ import { featuredShareId } from "@/lib/server/shares";
 export async function GET(req: Request) {
   await connection();
   return handle(async () => {
-    limitVisitor(req.headers, "example", 120);
+    await limitVisitor(req.headers, "example", 120);
     return Response.json({ id: await featuredShareId() });
   });
 }
