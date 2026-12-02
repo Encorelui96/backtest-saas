@@ -126,13 +126,32 @@ export default async function LearnPage({ params }: PageProps<"/[lang]/apprendre
                 <dd className="mt-0.5 text-sm text-fg/85">{e.short}</dd>
                 {e.long && <dd className="mt-1 text-sm text-muted">{e.long}</dd>}
                 {e.example && <dd className="mt-1 text-xs text-accent/90">{t("Exemple : {0}", [e.example])}</dd>}
-                {LEARN_VIDEOS[e.id]?.map((v) => (
-                  <dd key={v.url} className="mt-1 text-xs">
-                    <a href={v.url} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
-                      {t("▶ Vidéo : {0}", [v.title])}
-                    </a>
-                  </dd>
-                ))}
+                {LEARN_VIDEOS[e.id]?.map((v, i) =>
+                  v.url ? (
+                    <dd key={v.url} className="mt-2">
+                      <a
+                        href={v.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-3 rounded-md border border-line bg-panel-2/60 px-3 py-2 hover:border-accent"
+                      >
+                        <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#ff0000] text-xs text-white">▶</span>
+                        <span className="min-w-0">
+                          <span className="block text-[11px] text-muted">{t("Vidéo sur YouTube")}</span>
+                          <span className="block text-sm font-medium">{v.title}</span>
+                        </span>
+                      </a>
+                    </dd>
+                  ) : (
+                    <dd key={`soon-${i}`} className="mt-2 flex items-center gap-3 rounded-md border border-dashed border-line px-3 py-2">
+                      <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line text-xs text-muted">▶</span>
+                      <span className="min-w-0">
+                        <span className="block text-sm font-medium">{t("Vidéo bientôt")}</span>
+                        <span className="block text-[11px] text-muted">{t("On teste cet indicateur sur des années de cours, frais compris.")}</span>
+                      </span>
+                    </dd>
+                  ),
+                )}
               </div>
             ))}
           </dl>

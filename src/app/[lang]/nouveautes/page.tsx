@@ -18,7 +18,7 @@ const CHANGES: { month: string; items: { title: string; text: string }[] }[] = [
       },
       {
         title: "Nos vidéos dans Apprendre",
-        text: "Quand une de nos vidéos montre une notion à l'œuvre (RSI, plus haut et plus bas sur N bougies, FVG, frais, challenge prop firm), son lien est sous la définition.",
+        text: "Sous chaque indicateur testé en vidéo longue, une case ouvre la vidéo sur YouTube. Première : la règle RSI 30/70 sur 4 marchés ; les suivantes arrivent.",
       },
     ],
   },

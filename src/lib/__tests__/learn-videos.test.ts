@@ -9,13 +9,17 @@ describe("learn videos", () => {
     for (const id of Object.keys(LEARN_VIDEOS)) expect(ids.has(id), id).toBe(true);
   });
 
-  it("links only to YouTube, with a title, each video once", () => {
-    const urls = Object.values(LEARN_VIDEOS).flat().map((v) => {
-      expect(v.title.trim()).not.toBe("");
-      expect(v.url).toMatch(/^https:\/\/www\.youtube\.com\/(watch\?v=|shorts\/)[\w-]{11}$/);
-      return v.url;
-    });
-    expect(new Set(urls).size).toBe(urls.length);
+  it("links only to long YouTube videos (no Shorts), with a title, each video once", () => {
+    const out = Object.values(LEARN_VIDEOS).flat().filter((v) => v.url !== undefined);
+    for (const v of out) {
+      expect(v.title?.trim()).toBeTruthy();
+      expect(v.url).toMatch(/^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/);
+    }
+    expect(new Set(out.map((v) => v.url)).size).toBe(out.length);
+  });
+
+  it("lets a video still to come wait without a link", () => {
+    for (const v of Object.values(LEARN_VIDEOS).flat()) if (v.url === undefined) expect(v.title).toBeUndefined();
   });
 
   it("lists the YouTube channel with the other networks", () => {
