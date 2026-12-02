@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/client/api";
 import { authClient } from "@/lib/client/auth-client";
 import { setSignedInHint } from "@/lib/signed-in-hint";
+import { SOCIAL_LINKS } from "@/lib/social";
 import { Alert, Button, Card, Field } from "./ui";
 import { AlertsPanel } from "./alerts-panel";
 import { NotificationsCard } from "./notifications-card";
@@ -144,21 +145,38 @@ export function Account() {
               ])}</p>
           )}
           {me.billing && <BillingBlock billing={me.billing} />}
-          {u.plan.id === "free" ? (
+          {u.plan.id !== "free" && (u.backtests >= u.plan.backtestsPerMonth * 0.8 || u.ai >= u.plan.aiPerMonth * 0.8) && (
             <p className="web-only text-sm">
-              {tl("Plus de tests, le scalp dès 1 minute :")}{" "}
-              <Link href="/tarifs" className="text-accent hover:underline">
-                {tl("voir les offres payantes →")}</Link>
+              {tl("Bientôt au bout de ton quota ?")}{" "}
+              <Link href="/tarifs#recharges" className="text-accent hover:underline">
+                {tl("Ajouter une recharge →")}</Link>
             </p>
-          ) : (
-            (u.backtests >= u.plan.backtestsPerMonth * 0.8 || u.ai >= u.plan.aiPerMonth * 0.8) && (
-              <p className="web-only text-sm">
-                {tl("Bientôt au bout de ton quota ?")}{" "}
-                <Link href="/tarifs#recharges" className="text-accent hover:underline">
-                  {tl("Ajouter une recharge →")}</Link>
-              </p>
-            )
           )}
+        </div>
+      </Card>
+      {/* Out of the phone app, like every link to the Pricing page: stores refuse selling outside their own payment. */}
+      <Card title={tl("Offres et tarifs")} className="web-only">
+        <p className="text-sm text-muted">
+          {u.plan.id === "free" ? tl("Plus de tests, le scalp dès 1 minute : compare les offres payantes et les recharges.") : tl("Compare les offres et les recharges.")}
+        </p>
+        <Link href="/tarifs" className="mt-3 inline-block rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:brightness-110">
+          {tl("Voir les tarifs →")}</Link>
+      </Card>
+      <Card title={tl("Nos réseaux")}>
+        <p className="text-sm text-muted">{tl("Nos strats testées en vidéo et les nouveautés de Backtest Lab.")}</p>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {SOCIAL_LINKS.map((l) => (
+            <a
+              key={l.href}
+              href={l.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-md border border-white/15 px-3 py-2 text-center text-sm font-semibold text-white hover:brightness-110"
+              style={{ background: l.background, textShadow: l.textShadow }}
+            >
+              {l.label}
+            </a>
+          ))}
         </div>
       </Card>
       {me.isAdmin && (

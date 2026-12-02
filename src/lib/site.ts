@@ -6,11 +6,7 @@ export const SITE_URL = (process.env.SITE_URL ?? process.env.RENDER_EXTERNAL_URL
 
 export const SITE_NAME = "Backtest Lab";
 
-/** The product's accounts, linked from the footer. */
-export const SOCIAL_LINKS = [
-  { href: "https://x.com/backtestlab1", label: "X" },
-  { href: "https://www.instagram.com/backtestlab.fr", label: "Instagram" },
-  { href: "https://www.tiktok.com/@backtestlab7", label: "TikTok" },
-];
+/** The product's accounts: in their own module, without the environment reads above, so client pages can use them. */
+export { SOCIAL_LINKS } from "./social";
 
 export const SITE_TAGLINE = "Teste ta stratégie avant d'y mettre un euro";
