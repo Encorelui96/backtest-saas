@@ -1,7 +1,12 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { PACK_BY_ID, PACK_IDS, PLANS, PROMO, isPromoCode, promoActive, promoPercent, type Billing, type PackId, type PlanId } from "@/lib/plans";
+import { Resend } from "resend";
+import { RETENTION, changeWhen, retentionCouponId, retentionOpen, type LeaveReason, type PaidPlan } from "@/lib/billing-rules";
+import { cancellationEmail } from "@/lib/billing-email";
+import type { Lang } from "@/lib/i18n";
 import { query, queryOne } from "./db";
+import { UserError } from "./errors";
 import { isAdmin } from "./quotas";
 import type { SessionUser } from "./auth";
 
@@ -29,7 +34,7 @@ export function billingOpenFor(user: Pick<SessionUser, "id" | "email" | "emailVe
 }
 
 /** The version of the terms of sale the buyer accepts: change it when the terms change, the proof keeps it. */
-export const TERMS_VERSION = "2026-11-30";
+export const TERMS_VERSION = "2026-12-02";
 
 export class StripeError extends Error {
   constructor(
@@ -398,16 +403,311 @@ export async function createCheckout(user: SessionUser, item: Item, lang: "fr" |
   return session.url;
 }
 
-/** Stripe's page to change offer, update the card, see the invoices or cancel; null without a customer yet. */
+const cardConfigs = new Map<string, Promise<string>>();
+
+/**
+ * Stripe's page reduced to the card and the invoices: the offer is changed and the subscription cancelled on the
+ * site's own page (/compte/abonnement). Made once per mode, found again by its metadata.
+ */
+function cardPortalConfiguration(): Promise<string> {
+  const mode = liveMode() ? "live" : "test";
+  let made = cardConfigs.get(mode);
+  if (!made) {
+    made = (async () => {
+      const list = await stripe<{ data: { id: string; metadata?: Record<string, string> | null }[] }>("GET", "/billing_portal/configurations", { active: true, limit: 100 });
+      const found = list.data.find((c) => c.metadata?.purpose === "card-invoices");
+      if (found) return found.id;
+      const created = await stripe<{ id: string }>("POST", "/billing_portal/configurations", {
+        business_profile: { headline: "Backtest Lab · ta carte bancaire et tes factures" },
+        features: {
+          payment_method_update: { enabled: true },
+          invoice_history: { enabled: true },
+          customer_update: { enabled: false },
+          subscription_cancel: { enabled: false },
+          subscription_update: { enabled: false },
+        },
+        metadata: { app: "backtestlab", purpose: "card-invoices" },
+      });
+      return created.id;
+    })();
+    made.catch(() => cardConfigs.delete(mode));
+    cardConfigs.set(mode, made);
+  }
+  return made;
+}
+
+/** Stripe's page for the card and the invoices only; null without a customer yet. */
 export async function createPortal(user: SessionUser, lang: "fr" | "en"): Promise<string | null> {
   const row = await queryOne<{ stripe_customer_id: string }>("SELECT stripe_customer_id FROM billing_customers WHERE user_id = $1 AND livemode = $2", [user.id, liveMode()]);
   if (!row) return null;
   const session = await stripe<{ url: string }>("POST", "/billing_portal/sessions", {
     customer: row.stripe_customer_id,
+    configuration: await cardPortalConfiguration(),
     locale: lang,
-    return_url: `${siteUrl()}${lang === "en" ? "/en" : ""}/compte`,
+    return_url: `${siteUrl()}${lang === "en" ? "/en" : ""}/compte/abonnement`,
   });
   return session.url;
+}
+
+/* ---------- The subscription page (/compte/abonnement) ---------- */
+
+type Ref = string | { id: string } | null | undefined;
+const idOf = (x: Ref) => (typeof x === "string" ? x : x?.id) ?? undefined;
+const iso = (unix: number) => new Date(unix * 1000).toISOString();
+
+interface PhaseDiscount {
+  coupon?: Ref;
+  discount?: Ref;
+  promotion_code?: Ref;
+}
+
+interface Schedule {
+  id: string;
+  metadata?: Record<string, string> | null;
+  phases: { start_date: number; end_date: number; items: { price: string | Price; quantity?: number }[]; discounts?: PhaseDiscount[] | null }[];
+}
+
+interface FullSubscription extends StripeSubscription {
+  schedule?: string | Schedule | null;
+  items: { data: { id: string; price: Price; quantity?: number; current_period_end?: number }[] };
+}
+
+/** The account's running subscription, read from Stripe with its schedule (a change of offer waiting for the end of the period). */
+async function runningSubscription(userId: string): Promise<FullSubscription | null> {
+  const row = await queryOne<{ stripe_subscription_id: string }>(
+    `SELECT stripe_subscription_id FROM subscriptions WHERE user_id = $1 AND livemode = $2 AND status = ANY($3) ORDER BY updated_at DESC LIMIT 1`,
+    [userId, liveMode(), [...KEEPS_PLAN]],
+  );
+  if (!row) return null;
+  return stripe<FullSubscription>("GET", `/subscriptions/${row.stripe_subscription_id}`, { expand: ["schedule"] });
+}
+
+const periodEndOf = (sub: FullSubscription) => sub.current_period_end ?? sub.items.data[0]?.current_period_end;
+const endingOf = (sub: FullSubscription) => Boolean(sub.cancel_at_period_end || sub.cancel_at);
+
+/** The change of offer the schedule holds for the end of the period, from the metadata the site gave it. */
+function pendingOf(sub: FullSubscription): { plan: PaidPlan; billing: Billing; at: string } | null {
+  const schedule = typeof sub.schedule === "object" ? sub.schedule : null;
+  const plan = schedule?.metadata?.next_plan;
+  const billing = schedule?.metadata?.next_billing;
+  const at = schedule?.phases[0]?.end_date;
+  if (!at || (plan !== "trader" && plan !== "advanced" && plan !== "pro") || (billing !== "month" && billing !== "year")) return null;
+  return { plan, billing, at: iso(at) };
+}
+
+const retentionTaken = (userId: string) =>
+  queryOne<{ accepted_at: Date }>("SELECT accepted_at FROM retention_offers WHERE user_id = $1 AND livemode = $2", [userId, liveMode()]);
+
+export interface SubscriptionPage {
+  plan: PaidPlan;
+  billing: Billing;
+  status: string;
+  periodEnd: string | null;
+  cancelAtPeriodEnd: boolean;
+  pending: { plan: PaidPlan; billing: Billing; at: string } | null;
+  /** The cancellation bonus: whether it can still be offered, and whether it is lowering the invoices now. */
+  bonus: { open: boolean; active: boolean };
+  /** What identifies the contract on the cancellation page: its reference and the account's address. */
+  reference: string;
+  email: string;
+  test: boolean;
+}
+
+/** What the subscription page shows; null without a running subscription. */
+export async function subscriptionPage(user: SessionUser): Promise<SubscriptionPage | null> {
+  const sub = await runningSubscription(user.id);
+  const item = sub?.items.data[0];
+  const what = item ? planOfPrice(item.price) : null;
+  if (!sub || !what) return null;
+  const end = periodEndOf(sub);
+  const pending = pendingOf(sub);
+  const taken = await retentionTaken(user.id);
+  const cancelAtPeriodEnd = endingOf(sub);
+  return {
+    ...what,
+    status: sub.status,
+    periodEnd: end ? iso(end) : null,
+    cancelAtPeriodEnd,
+    pending,
+    bonus: {
+      open: retentionOpen({ billing: what.billing, status: sub.status, cancelAtPeriodEnd, pending: Boolean(pending), used: Boolean(taken) }),
+      active: Boolean(taken && Date.now() - new Date(taken.accepted_at).getTime() < RETENTION.months * 31 * 86_400_000),
+    },
+    reference: sub.id,
+    email: user.email,
+    test: !liveMode(),
+  };
+}
+
+async function releaseSchedule(sub: FullSubscription) {
+  const id = idOf(sub.schedule);
+  if (!id) return;
+  try {
+    await stripe("POST", `/subscription_schedules/${id}/release`);
+  } catch (e) {
+    // Already released or ended: nothing left waiting.
+    if (!(e instanceof StripeError && (e.code === "resource_missing" || e.status === 400))) throw e;
+  }
+}
+
+/** The existing discounts of a phase, sent back as they are: a schedule update unsets what it isn't given. */
+function keptDiscount(d: PhaseDiscount) {
+  const discount = idOf(d.discount);
+  if (discount) return { discount };
+  const coupon = idOf(d.coupon);
+  if (coupon) return { coupon };
+  const promotion_code = idOf(d.promotion_code);
+  return promotion_code ? { promotion_code } : null;
+}
+
+async function requireRunning(userId: string) {
+  const sub = await runningSubscription(userId);
+  const item = sub?.items.data[0];
+  const what = item ? planOfPrice(item.price) : null;
+  if (!sub || !item || !what) throw new UserError("Aucun abonnement en cours sur ce compte.");
+  return { sub, item, what };
+}
+
+export type ChangeResult = { done: "now" } | { done: "end"; at: string } | { payment: string | null };
+
+/**
+ * Moves the subscription to another offer: a dearer one (or the same by the year) at once, the days left paid pro rata
+ * with the saved card; a cheaper one (or the same by the month) at the end of the period already paid, through a
+ * schedule. A payment that needs the bank's approval leaves the offer unchanged and answers the invoice to pay.
+ */
+export async function changeOffer(user: SessionUser, to: { plan: PaidPlan; billing: Billing }): Promise<ChangeResult> {
+  const { sub, item, what } = await requireRunning(user.id);
+  if (endingOf(sub)) throw new UserError("Ton abonnement se termine : reprends-le d'abord pour changer d'offre.");
+  if (sub.status !== "active" && sub.status !== "trialing") throw new UserError("Le dernier paiement n'est pas passé : mets ta carte à jour avant de changer d'offre.");
+  const when = changeWhen(what, to);
+  if (!when) throw new UserError("C'est déjà ton offre.");
+  const price = await priceFor({ kind: "plan", ...to });
+  // A change already waiting is replaced by this one.
+  await releaseSchedule(sub);
+  if (when === "now") {
+    const updated = await stripe<FullSubscription & { pending_update?: unknown; latest_invoice?: string | { hosted_invoice_url?: string | null } | null }>(
+      "POST",
+      `/subscriptions/${sub.id}`,
+      { items: [{ id: item.id, price, quantity: 1 }], proration_behavior: "always_invoice", payment_behavior: "pending_if_incomplete", expand: ["latest_invoice"] },
+    );
+    if (updated.pending_update) {
+      const invoice = updated.latest_invoice;
+      return { payment: typeof invoice === "object" && invoice ? (invoice.hosted_invoice_url ?? null) : null };
+    }
+    await syncSubscription(sub.id);
+    return { done: "now" };
+  }
+  const schedule = await stripe<Schedule>("POST", "/subscription_schedules", { from_subscription: sub.id });
+  const first = schedule.phases[0];
+  try {
+    await stripe("POST", `/subscription_schedules/${schedule.id}`, {
+      end_behavior: "release",
+      metadata: { app: "backtestlab", next_plan: to.plan, next_billing: to.billing },
+      phases: [
+        {
+          items: first.items.map((i) => ({ price: typeof i.price === "string" ? i.price : i.price.id, quantity: i.quantity ?? 1 })),
+          start_date: first.start_date,
+          end_date: first.end_date,
+          discounts: (first.discounts ?? []).map(keptDiscount).filter((d) => d !== null),
+        },
+        { items: [{ price, quantity: 1 }], duration: { interval: to.billing, interval_count: 1 } },
+      ],
+    });
+  } catch (e) {
+    await stripe("POST", `/subscription_schedules/${schedule.id}/release`).catch(() => undefined);
+    throw e;
+  }
+  return { done: "end", at: iso(first.end_date) };
+}
+
+/** Drops the change of offer waiting for the end of the period: the subscription keeps its offer. */
+export async function dropPendingChange(user: SessionUser) {
+  const sub = await runningSubscription(user.id);
+  if (sub) await releaseSchedule(sub);
+}
+
+async function sendCancellationEmail(to: string, o: Parameters<typeof cancellationEmail>[0]) {
+  const key = process.env.RESEND_API_KEY;
+  const from = process.env.EMAIL_FROM;
+  if (!key || !from) return;
+  try {
+    const { error } = await new Resend(key).emails.send({ from, to, ...cancellationEmail(o) });
+    if (error) throw new Error(error.message);
+  } catch (e) {
+    // The cancellation stands either way; the page has already said when the offer ends.
+    console.error("[stripe] e-mail de résiliation non envoyé", e);
+  }
+}
+
+/**
+ * Cancels at the end of the period already paid, as the terms of sale say, keeps the notice and its optional reasons,
+ * and confirms it by e-mail with the end date (Code de la consommation, art. L. 215-1-1).
+ */
+export async function cancelSubscription(user: SessionUser, why: { reasons: LeaveReason[]; comment?: string }, lang: Lang): Promise<{ endsAt: string | null }> {
+  const { sub, what } = await requireRunning(user.id);
+  const end = periodEndOf(sub);
+  const endsAt = end ? iso(end) : null;
+  if (endingOf(sub)) return { endsAt };
+  await releaseSchedule(sub);
+  await stripe("POST", `/subscriptions/${sub.id}`, { cancel_at_period_end: true });
+  await query(
+    "INSERT INTO cancellations (user_id, livemode, stripe_subscription_id, plan, billing, ends_at, reasons, comment) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+    [user.id, liveMode(), sub.id, what.plan, what.billing, endsAt, why.reasons, why.comment?.trim() || null],
+  );
+  await syncSubscription(sub.id);
+  await sendCancellationEmail(user.email, { lang, site: siteUrl(), plan: what.plan, billing: what.billing, endsAt, reference: sub.id });
+  return { endsAt };
+}
+
+/** Takes back a cancellation before its date: the subscription renews again. */
+export async function resumeSubscription(user: SessionUser) {
+  const { sub } = await requireRunning(user.id);
+  if (!endingOf(sub)) return;
+  await stripe("POST", `/subscriptions/${sub.id}`, { cancel_at_period_end: false });
+  await syncSubscription(sub.id);
+}
+
+/** The bonus's coupon, made on first use in whichever mode the key is. */
+async function ensureRetentionCoupon(): Promise<string> {
+  const id = retentionCouponId();
+  try {
+    await stripe("GET", `/coupons/${id}`);
+    return id;
+  } catch (e) {
+    if (!(e instanceof StripeError && e.status === 404)) throw e;
+  }
+  try {
+    await stripe("POST", "/coupons", {
+      id,
+      name: `Bonus −${RETENTION.percentOff} % pendant ${RETENTION.months} mois`,
+      percent_off: RETENTION.percentOff,
+      duration: "repeating",
+      duration_in_months: RETENTION.months,
+      metadata: { app: "backtestlab", kind: "retention" },
+    });
+  } catch (e) {
+    if (!(e instanceof StripeError && e.code === "resource_already_exists")) throw e;
+  }
+  return id;
+}
+
+/** Applies the cancellation bonus to the subscription, once per account: claimed first, released if Stripe refuses. */
+export async function acceptRetention(user: SessionUser): Promise<{ ok: true }> {
+  const { sub, what } = await requireRunning(user.id);
+  const open = retentionOpen({ billing: what.billing, status: sub.status, cancelAtPeriodEnd: endingOf(sub), pending: Boolean(pendingOf(sub)), used: false });
+  if (!open) throw new UserError("Ce bonus n'est pas disponible pour cet abonnement.");
+  const claimed = await queryOne<{ user_id: string }>(
+    "INSERT INTO retention_offers (user_id, livemode, stripe_subscription_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING user_id",
+    [user.id, liveMode(), sub.id],
+  );
+  if (!claimed) throw new UserError("Tu as déjà profité de ce bonus.");
+  try {
+    await stripe("POST", `/subscriptions/${sub.id}`, { discounts: [{ coupon: await ensureRetentionCoupon() }] });
+  } catch (e) {
+    await query("DELETE FROM retention_offers WHERE user_id = $1 AND livemode = $2", [user.id, liveMode()]).catch(() => undefined);
+    throw e;
+  }
+  return { ok: true };
 }
 
 /* ---------- Events ---------- */

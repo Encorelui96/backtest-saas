@@ -188,7 +188,7 @@ export function Pricing() {
     }
   };
 
-  /** Sends the browser to Stripe: its payment page, or the subscription page to change offer. */
+  /** Sends the browser to Stripe's payment page; an account already subscribed is sent to its subscription page on the site. */
   const go = async (key: string, url: string, body: unknown) => {
     setError(null);
     if (url.endsWith("/checkout") && !consent) {
@@ -206,7 +206,6 @@ export function Pricing() {
   };
   const buy = (plan: PlanId) => go(plan, "/api/billing/checkout", { plan, billing, consent: true, ...(promoApplies ? { promo: code.trim() } : {}) });
   const buyPack = (pack: PackId) => go(`pack:${pack}`, "/api/billing/checkout", { pack, consent: true });
-  const manage = () => go("portal", "/api/billing/portal", {});
   const sub = pay.subscription;
 
   const wantPack = async (pack: PackId) => {
@@ -298,12 +297,12 @@ export function Pricing() {
                       {tl("Commencer gratuitement")}</Link>
                   )
                 ) : pay.open && sub ? (
-                  sub.plan === p.id ? (
-                    <button onClick={manage} disabled={busy !== null} className="w-full rounded-md border border-line px-4 py-2 text-sm font-medium hover:border-accent disabled:opacity-60">
-                      {tl("Ton offre actuelle · gérer")}</button>
+                  sub.plan === p.id && sub.billing === billing ? (
+                    <Link href="/compte/abonnement" className="block w-full rounded-md border border-line px-4 py-2 text-center text-sm font-medium hover:border-accent">
+                      {tl("Ton offre actuelle · gérer")}</Link>
                   ) : (
-                    <button onClick={manage} disabled={busy !== null} className="w-full rounded-md border border-line px-4 py-2 font-medium hover:border-accent disabled:opacity-60">
-                      {tl("Changer pour cette offre")}</button>
+                    <Link href={`/compte/abonnement?offre=${p.id}&periode=${billing}`} className="block w-full rounded-md border border-line px-4 py-2 text-center font-medium hover:border-accent">
+                      {tl("Changer pour cette offre")}</Link>
                   )
                 ) : current === p.id ? (
                   <p className="text-center text-sm text-muted">{tl("Ton offre actuelle")}</p>

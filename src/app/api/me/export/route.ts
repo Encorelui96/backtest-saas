@@ -8,7 +8,7 @@ export async function GET(req: Request) {
   await connection();
   return handle(async () => {
     const user = await requireUser(req.headers);
-    const [account, plan, strategies, backtests, usage, sessions, feedback, interest, marketRequests, settings, telegram, alerts, credits, journalAccounts, journalSetups, journalTrades, journalNotes, journalImages, pushDevices, subscriptions, consents] =
+    const [account, plan, strategies, backtests, usage, sessions, feedback, interest, marketRequests, settings, telegram, alerts, credits, journalAccounts, journalSetups, journalTrades, journalNotes, journalImages, pushDevices, subscriptions, consents, cancellations, retention] =
       await Promise.all([
         query(`SELECT email, name, "createdAt" AS created_at FROM "user" WHERE id = $1`, [user.id]),
         query("SELECT plan, updated_at FROM plans WHERE user_id = $1", [user.id]),
@@ -45,6 +45,8 @@ export async function GET(req: Request) {
         // Card details stay at Stripe: the site only knows the subscription's state.
         query("SELECT plan, billing, status, current_period_end, cancel_at_period_end, livemode, updated_at FROM subscriptions WHERE user_id = $1 ORDER BY updated_at", [user.id]),
         query("SELECT item, terms_version, accepted_at FROM billing_consents WHERE user_id = $1 ORDER BY accepted_at", [user.id]),
+        query("SELECT plan, billing, ends_at, reasons, comment, livemode, created_at FROM cancellations WHERE user_id = $1 ORDER BY created_at", [user.id]),
+        query("SELECT livemode, accepted_at FROM retention_offers WHERE user_id = $1", [user.id]),
       ]);
     const data = {
       exportedAt: new Date().toISOString(),
@@ -63,7 +65,7 @@ export async function GET(req: Request) {
       credits,
       journal: { accounts: journalAccounts, setups: journalSetups, trades: journalTrades, notes: journalNotes, images: journalImages },
       notificationPhones: pushDevices,
-      payment: { subscriptions, acceptedTerms: consents },
+      payment: { subscriptions, acceptedTerms: consents, cancellations, cancellationBonus: retention },
     };
     return new Response(JSON.stringify(data, null, 2), {
       headers: {

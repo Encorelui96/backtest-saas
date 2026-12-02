@@ -39,4 +39,4 @@ export const HOST = {
 };
 
 /** Date of the last change to the legal pages. */
-export const LEGAL_UPDATED = "30 novembre 2026";
+export const LEGAL_UPDATED = "2 décembre 2026";

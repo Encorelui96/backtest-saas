@@ -34,24 +34,14 @@ interface Me {
 
 const PLAN_LABELS: Record<string, string> = { trader: "Trader", advanced: "Avancé", pro: "Pro" };
 
-/** The subscription bought online and the way to Stripe's page (card, invoices, change of offer, cancellation). Never in the phone app. */
+/**
+ * The subscription bought online and the way to its page on the site (change of offer, card and invoices, cancellation).
+ * « Résilier votre abonnement » is also right here: the law wants it reached directly. Never in the phone app.
+ */
 function BillingBlock({ billing }: { billing: NonNullable<Me["billing"]> }) {
   const tl = useT();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const sub = billing.subscription;
   if (!sub) return null;
-  const manage = async () => {
-    setError(null);
-    setBusy(true);
-    try {
-      const r = await api<{ url: string }>("/api/billing/portal", { json: {} });
-      window.location.assign(r.url);
-    } catch (e) {
-      setError((e as Error).message);
-      setBusy(false);
-    }
-  };
   const end = sub.periodEnd ? date(new Date(sub.periodEnd).getTime(), false) : null;
   return (
     <div className="web-only flex flex-col gap-2 border-t border-line pt-3">
@@ -61,10 +51,15 @@ function BillingBlock({ billing }: { billing: NonNullable<Me["billing"]> }) {
         {billing.test && <span className="ml-1 text-xs text-warn">{tl("(mode test)")}</span>}
       </p>
       {sub.status === "past_due" && <Alert tone="warn">{tl("Le dernier paiement n'est pas passé. Mets ta carte à jour pour garder ton offre.")}</Alert>}
-      {error && <Alert tone="error">{error}</Alert>}
-      <Button onClick={manage} disabled={busy} className="self-start">
-        {busy ? tl("Ouverture…") : tl("Gérer mon abonnement")}</Button>
-      <p className="text-xs text-muted">{tl("Carte, factures, changement d'offre ou résiliation, sur la page sécurisée de Stripe.")}</p>
+      <Link href="/compte/abonnement" className="self-start rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white hover:brightness-110">
+        {tl("Gérer mon abonnement")}</Link>
+      <p className="text-xs text-muted">
+        {tl("Changer d'offre, carte bancaire et factures.")}{" "}
+        {!sub.cancelAtPeriodEnd && (
+          <Link href="/compte/abonnement/resilier" className="underline underline-offset-2 hover:text-fg">
+            {tl("Résilier votre abonnement")}</Link>
+        )}
+      </p>
     </div>
   );
 }
