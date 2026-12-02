@@ -67,7 +67,7 @@ describe("recharges", () => {
     db.backtests = 150;
     const err = await checkBacktestAllowed(user, on("1h"), sql).catch((e) => e);
     expect(err).toBeInstanceOf(QuotaError);
-    expect(err.message).toContain("+100 backtests pour 5 €");
+    expect(err.message).toMatch(/\+200 backtests pour 7,99\s€/);
   });
 
   it("sells nothing in the phone app's message", async () => {
