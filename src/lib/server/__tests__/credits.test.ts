@@ -12,7 +12,7 @@ const db = vi.hoisted(() => ({
 function run(text: string, params: unknown[] = []) {
   if (text.includes("AS backtests")) {
     const sum = (k: string) => db.ledger.filter((l) => l.kind === k).reduce((a, l) => a + l.delta, 0);
-    return [{ backtests: String(db.backtests), ai: String(db.ai), active: "0", credit_ai: String(sum("ai")), credit_backtest: String(sum("backtest")) }];
+    return [{ backtests: String(db.backtests), ai: String(db.ai), active: "0", credit_ai: String(sum("ai")), credit_backtest: String(sum("backtest")), credit_capture: String(sum("capture")) }];
   }
   if (text.startsWith("INSERT INTO credit_ledger") && text.includes("-1")) db.ledger.push({ kind: params[1] as string, delta: -1, reason: params[2] as string });
   else if (text.startsWith("INSERT INTO credit_ledger") && text.includes("refund")) {
@@ -58,7 +58,7 @@ describe("recharges", () => {
     db.backtests = 149;
     expect(await checkBacktestAllowed(user, on("1h"), sql)).toEqual({ useCredit: false });
     db.backtests = 150;
-    await expect(checkBacktestAllowed(user, on("1h"), sql)).rejects.toMatchObject({ recharge: "bt100" });
+    await expect(checkBacktestAllowed(user, on("1h"), sql)).rejects.toMatchObject({ recharge: "bt200" });
     await grantCredits("u1", { backtest: 100 }, "pack:bt100");
     expect(await checkBacktestAllowed(user, on("1h"), sql)).toEqual({ useCredit: true });
   });
@@ -83,7 +83,7 @@ describe("recharges", () => {
     await consumeAi(user);
     expect(db.ledger).toHaveLength(0);
     db.ai = 60;
-    await expect(consumeAi(user)).rejects.toMatchObject({ recharge: "ai50" });
+    await expect(consumeAi(user)).rejects.toMatchObject({ recharge: "ai20" });
     await grantCredits("u1", { ai: 50 }, "pack:ai50");
     await consumeAi(user);
     expect(db.ledger.at(-1)).toEqual({ kind: "ai", delta: -1, reason: "ai:ev1" });
@@ -171,3 +171,13 @@ describe("Pro indicators", () => {
     expect(await checkBacktestAllowed(user, withBlock, sql)).toEqual({ useCredit: false });
   });
 });
+
+describe("recharges and the free offer", () => {
+  it("points the free offer to Trader, without a recharge", async () => {
+    db.plan = null;
+    db.backtests = PLANS.free.backtestsPerMonth;
+    await expect(checkBacktestAllowed(user, on("1h"), sql)).rejects.toMatchObject({ recharge: undefined });
+    await expect(checkBacktestAllowed(user, on("1h"), sql)).rejects.toThrow(/Trader/);
+  });
+});
+

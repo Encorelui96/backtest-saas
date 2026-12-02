@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { PACK_IDS } from "@/lib/plans";
+import { planOf } from "@/lib/server/quotas";
 import { requireUser } from "@/lib/server/auth";
 import { handle } from "@/lib/server/http";
 import { langOf, requestInApp } from "@/lib/server/lang";
@@ -12,7 +14,7 @@ const Body = z.intersection(
   z.object({ consent: z.literal(true), promo: z.string().max(40).optional() }),
   z.union([
     z.object({ plan: z.enum(["trader", "advanced", "pro"]), billing: z.enum(["month", "year"]) }),
-    z.object({ pack: z.enum(["ai50", "bt100", "combo"]) }),
+    z.object({ pack: z.enum(PACK_IDS) }),
   ]),
 );
 
@@ -30,6 +32,8 @@ export async function POST(req: Request) {
     const body = Body.parse(await req.json());
     const lang = langOf(req) === "en" ? "en" : "fr";
     const item: Item = "pack" in body ? { kind: "pack", pack: body.pack } : { kind: "plan", plan: body.plan, billing: body.billing };
+    // Recharges top up a subscription: the free offer is pointed to the Trader offer instead.
+    if (item.kind === "pack" && (await planOf(user)).id === "free") throw new UserError("Les recharges sont réservées aux abonnés : choisis d'abord une offre.");
     if (item.kind === "plan" && (await subscriptionOf(user.id))) {
       const url = await createPortal(user, lang);
       if (url) return Response.json({ url, portal: true });

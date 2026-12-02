@@ -84,13 +84,14 @@ type Runner = <T extends Record<string, unknown>>(text: string, params: unknown[
 export async function usageOf(user: SessionUser, run: Runner = query): Promise<Usage> {
   const plan = await planOf(user);
   const since = monthStart();
-  const [row] = await run<{ backtests: string; ai: string; active: string; credit_ai: string; credit_backtest: string }>(
+  const [row] = await run<{ backtests: string; ai: string; active: string; credit_ai: string; credit_backtest: string; credit_capture: string }>(
     `SELECT
        (SELECT count(*) FROM jobs WHERE user_id = $1 AND kind = 'backtest' AND created_at >= $2 AND status <> 'failed') AS backtests,
        (SELECT count(*) FROM usage_events WHERE user_id = $1 AND kind = 'ai' AND created_at >= $2) AS ai,
        (SELECT count(*) FROM jobs WHERE user_id = $1 AND status IN ('queued', 'running')) AS active,
        (SELECT coalesce(sum(delta), 0) FROM credit_ledger WHERE user_id = $1 AND kind = 'ai') AS credit_ai,
-       (SELECT coalesce(sum(delta), 0) FROM credit_ledger WHERE user_id = $1 AND kind = 'backtest') AS credit_backtest`,
+       (SELECT coalesce(sum(delta), 0) FROM credit_ledger WHERE user_id = $1 AND kind = 'backtest') AS credit_backtest,
+       (SELECT coalesce(sum(delta), 0) FROM credit_ledger WHERE user_id = $1 AND kind = 'capture') AS credit_capture`,
     [user.id, since],
   );
   const next = new Date(since);
@@ -101,7 +102,11 @@ export async function usageOf(user: SessionUser, run: Runner = query): Promise<U
     ai: Number(row.ai),
     activeJobs: Number(row.active),
     resetsAt: next.toISOString(),
-    credits: { ai: Math.max(0, Number(row.credit_ai)), backtest: Math.max(0, Number(row.credit_backtest)) },
+    credits: {
+      ai: Math.max(0, Number(row.credit_ai)),
+      backtest: Math.max(0, Number(row.credit_backtest)),
+      capture: Math.max(0, Number(row.credit_capture ?? 0)),
+    },
   };
 }
 
@@ -117,7 +122,14 @@ export async function withUserLock<T>(user: SessionUser, fn: (run: Runner, clien
   });
 }
 
+/**
+ * The message of a spent monthly quota. A subscriber is offered the recharge that lifts it; recharges are
+ * for subscribers only, so the free offer is pointed to the Trader offer instead.
+ */
 function quotaSpent(text: string, plain: string, count: number, u: Usage, recharge: PackId) {
+  if (u.plan.id === "free") {
+    return new QuotaError(`${plain} Passe à l'offre Trader pour en avoir bien plus chaque mois.`, [count, u.plan.label, u.resetsAt], { plain });
+  }
   const p = PACK_BY_ID[recharge];
   return new QuotaError(text, [count, u.plan.label, u.resetsAt, p.label, p.price], { recharge, plain });
 }
@@ -161,7 +173,7 @@ export async function checkBacktestAllowed(user: SessionUser, strategy: Strategy
   }
   if (u.backtests < u.plan.backtestsPerMonth) return { useCredit: false };
   if (u.credits.backtest > 0) return { useCredit: true };
-  throw quotaSpent("Tu as utilisé tes {0} backtests du mois (offre {1:t}). Ils reviennent le {2:date}, ou recharge tout de suite : {3:t} pour {4:euros}.", "Tu as utilisé tes {0} backtests du mois (offre {1:t}). Ils reviennent le {2:date}.", u.plan.backtestsPerMonth, u, "bt100");
+  throw quotaSpent("Tu as utilisé tes {0} backtests du mois (offre {1:t}). Ils reviennent le {2:date}, ou recharge tout de suite : {3:t} pour {4:euros}.", "Tu as utilisé tes {0} backtests du mois (offre {1:t}). Ils reviennent le {2:date}.", u.plan.backtestsPerMonth, u, "bt200");
 }
 
 /** Records the use of one recharge credit (`reason` names what it paid for). */
@@ -191,7 +203,7 @@ export async function consumeAi(user: SessionUser): Promise<string> {
   return withUserLock(user, async (run) => {
     const u = await usageOf(user, run);
     const useCredit = u.ai >= u.plan.aiPerMonth;
-    if (useCredit && u.credits.ai === 0) throw quotaSpent("Tu as utilisé tes {0} traductions par l'IA du mois (offre {1:t}). Elles reviennent le {2:date}, ou recharge tout de suite : {3:t} pour {4:euros}.", "Tu as utilisé tes {0} traductions par l'IA du mois (offre {1:t}). Elles reviennent le {2:date}.", u.plan.aiPerMonth, u, "ai50");
+    if (useCredit && u.credits.ai === 0) throw quotaSpent("Tu as utilisé tes {0} traductions par l'IA du mois (offre {1:t}). Elles reviennent le {2:date}, ou recharge tout de suite : {3:t} pour {4:euros}.", "Tu as utilisé tes {0} traductions par l'IA du mois (offre {1:t}). Elles reviennent le {2:date}.", u.plan.aiPerMonth, u, "ai20");
     const [recent] = await run<{ n: string }>("SELECT count(*) AS n FROM usage_events WHERE user_id = $1 AND kind = 'ai' AND created_at > now() - interval '1 minute'", [user.id]);
     if (Number(recent.n) >= AI_PER_MINUTE) throw new QuotaError("Trop de traductions d'affilée : attends une minute.");
     const [mine] = await run<{ n: string }>("SELECT count(*) AS n FROM usage_events WHERE user_id = $1 AND kind = 'ai' AND created_at > now() - interval '1 day'", [user.id]);
@@ -221,8 +233,13 @@ export async function consumeJournalCapture(user: SessionUser): Promise<string> 
   return withUserLock(user, async (run) => {
     const plan = await planOf(user);
     const u = await captureUsage(user, run);
-    if (u.limit !== null && u.used >= u.limit) {
-      throw new QuotaError("Tu as utilisé tes {0} lectures par l'IA du journal ce mois-ci (offre {1:t}). Elles reviennent le {2:date} ; la saisie à la main reste ouverte.", [u.limit, plan.label, u.resetsAt]);
+    // Past the monthly limit, a recharge credit pays for the read.
+    const useCredit = u.limit !== null && u.used >= u.limit;
+    if (useCredit && (await usageOf(user, run)).credits.capture === 0) {
+      const text = "Tu as utilisé tes {0} lectures par l'IA du journal ce mois-ci (offre {1:t}). Elles reviennent le {2:date} ; la saisie à la main reste ouverte.";
+      if (plan.id === "free") throw new QuotaError(text, [u.limit, plan.label, u.resetsAt]);
+      const p = PACK_BY_ID.cap50;
+      throw new QuotaError(`${text} Ou recharge tout de suite : {3:t} pour {4:euros}.`, [u.limit, plan.label, u.resetsAt, p.label, p.price], { recharge: "cap50", plain: text });
     }
     const [recent] = await run<{ n: string }>("SELECT count(*) AS n FROM usage_events WHERE user_id = $1 AND kind = 'journal-capture' AND created_at > now() - interval '1 minute'", [user.id]);
     if (Number(recent.n) >= CAPTURES_PER_MINUTE) throw new QuotaError("Trop de lectures par l'IA d'affilée : attends une minute.");
@@ -232,6 +249,7 @@ export async function consumeJournalCapture(user: SessionUser): Promise<string> 
     const [today] = await run<{ n: string }>("SELECT count(*) AS n FROM usage_events WHERE kind = 'journal-capture' AND created_at > now() - interval '1 day'", []);
     if (Number(today.n) >= CAPTURE_DAILY_CAP) throw new QuotaError("La lecture des captures est très demandée aujourd'hui : réessaie demain, ou note le trade à la main.");
     const [row] = await run<{ id: string }>("INSERT INTO usage_events (user_id, kind) VALUES ($1, 'journal-capture') RETURNING id", [user.id]);
+    if (useCredit) await spendCredit(run, user.id, "capture", `capture:${row.id}`);
     return row.id;
   });
 }

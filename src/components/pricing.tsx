@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Link, useT } from "@/lib/client/i18n";
 import { authClient } from "@/lib/client/auth-client";
 import { api } from "@/lib/client/api";
-import { ENTERPRISE, PACKS, PLANS, PROMO, euros, historyMonths, isPromoCode, promoActive, promoBest, promoLastDay, promoPercent, promoPrice, quoteHref, type Billing, type PackId, type Plan, type PlanId } from "@/lib/plans";
+import { ENTERPRISE, PACKS, PLANS, bundleRetail, PROMO, euros, historyMonths, isPromoCode, promoActive, promoBest, promoLastDay, promoPercent, promoPrice, quoteHref, type Billing, type PackId, type Plan, type PlanId } from "@/lib/plans";
 import { EDITOR } from "@/lib/legal";
 import { PROP_FIRMS, PROP_FIRMS_CHECKED } from "@/lib/prop-firms";
 import { Alert } from "./ui";
@@ -14,6 +14,14 @@ import { num } from "@/lib/client/format";
 const INTERVAL_LABELS: Record<string, string> = { "1m": "1 minute", "15m": "15 minutes", "1h": "1 heure" };
 const SHORT_INTERVALS: Record<string, string> = { "1m": "1 min", "15m": "15 min", "1h": "1 h" };
 const ORDER = Object.values(PLANS);
+
+/** The folded groups of the recharges, bundles first: they are the better deal. */
+const PACK_GROUPS = [
+  { id: "bundle", title: "Packs", hint: "Backtests et traductions ensemble, moins cher qu'à l'unité" },
+  { id: "backtest", title: "Backtests", hint: "Pour tester plus de stratégies ce mois-ci" },
+  { id: "ai", title: "Traductions par l'IA", hint: "Pour écrire plus de stratégies en français" },
+  { id: "capture", title: "Lectures de captures du journal", hint: "Pour que l'IA lise plus de captures de trades" },
+] as const;
 
 /** "399 €", "569,99 $": a price as the firm gives it, in the language of the page. */
 function money(value: number, currency: "€" | "$") {
@@ -406,28 +414,64 @@ export function Pricing() {
             <Consent checked={consent} onChange={setConsent} />
           </div>
         )}
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          {PACKS.map((p) => {
-            const id = `pack:${p.id}`;
+        {current === "free" && <p className="mt-3 text-sm">{tl("Les recharges sont réservées aux abonnés : choisis d'abord une offre ci-dessus.")}</p>}
+        <div className="mt-4 flex flex-col gap-2">
+          {PACK_GROUPS.map((g) => {
+            const packs = PACKS.filter((p) => p.group === g.id);
             return (
-              <div key={p.id} className={`flex flex-col rounded-lg border p-3 ${p.id === "combo" ? "border-accent" : "border-line"}`}>
-                <div className="font-medium">{tl(p.label)}</div>
-                <div className="num mt-1 text-2xl font-semibold">{euros(p.price)}</div>
-                <p className="text-xs text-muted">{p.id === "combo" ? tl("au lieu de {0}", [euros(PACKS[0].price + PACKS[1].price)]) : "paiement unique"}</p>
-                <div className="mt-3 flex-1" />
-                {pay.open ? (
-                  <button onClick={() => buyPack(p.id)} disabled={busy !== null} className="rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:border-accent disabled:opacity-60">
-                    {busy === id ? tl("Ouverture du paiement…") : tl("Acheter")}</button>
-                ) : wanted.includes(id) ? (
-                  <p className="text-sm text-up">{tl("C'est noté ✓")}</p>
-                ) : session ? (
-                  <button onClick={() => wantPack(p.id)} className="rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:border-accent">
-                    {tl("Je veux cette recharge")}</button>
-                ) : (
-                  <Link href="/connexion?mode=signup&next=/tarifs" className="rounded-md border border-line px-3 py-1.5 text-center text-sm font-medium hover:border-accent">
-                    {tl("Je veux cette recharge")}</Link>
-                )}
-              </div>
+              <details key={g.id} className="group rounded-lg border border-line open:border-accent/60">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
+                  <span className="flex flex-col">
+                    <span className="font-medium">{tl(g.title)}</span>
+                    <span className="text-xs text-muted">{tl(g.hint)}</span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2 text-sm text-muted">
+                    {tl("dès {0}", [euros(Math.min(...packs.map((p) => p.price)))])}
+                    <span aria-hidden className="transition-transform group-open:rotate-180">
+                      ▾
+                    </span>
+                  </span>
+                </summary>
+                <ul className="flex flex-col divide-y divide-line border-t border-line">
+                  {packs.map((p) => {
+                    const id = `pack:${p.id}`;
+                    const units = Object.values(p.credits)[0] ?? 1;
+                    const cents = (p.price * 100) / units;
+                    return (
+                      <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5">
+                        <span className="min-w-0 flex-1">
+                          {p.name && <span className="block font-medium">{tl(p.name)}</span>}
+                          <span className={p.name ? "text-sm text-muted" : "font-medium"}>{tl(p.label)}</span>
+                          <span className="block text-xs text-muted">
+                            {p.group === "bundle"
+                              ? tl("au lieu de {0} en recharges séparées", [euros(bundleRetail(p))])
+                              : tl("soit {0} centimes l'unité", [num(cents, cents < 10 ? 1 : 0)])}
+                          </span>
+                        </span>
+                        <span className="num text-lg font-semibold">{euros(p.price)}</span>
+                        <span className="w-full sm:w-auto">
+                          {current === "free" ? null : pay.open ? (
+                            <button
+                              onClick={() => buyPack(p.id)}
+                              disabled={busy !== null}
+                              className="w-full rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:border-accent disabled:opacity-60 sm:w-auto"
+                            >
+                              {busy === id ? tl("Ouverture du paiement…") : tl("Acheter")}</button>
+                          ) : wanted.includes(id) ? (
+                            <span className="text-sm text-up">{tl("C'est noté ✓")}</span>
+                          ) : session ? (
+                            <button onClick={() => wantPack(p.id)} className="w-full rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:border-accent sm:w-auto">
+                              {tl("Je veux cette recharge")}</button>
+                          ) : (
+                            <Link href="/connexion?mode=signup&next=/tarifs" className="block rounded-md border border-line px-3 py-1.5 text-center text-sm font-medium hover:border-accent">
+                              {tl("Je veux cette recharge")}</Link>
+                          )}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </details>
             );
           })}
         </div>

@@ -5,9 +5,9 @@ import { handle } from "@/lib/server/http";
 import { requestT } from "@/lib/server/lang";
 import { UserError } from "@/lib/server/backtests";
 import { grantCredits, isAdmin } from "@/lib/server/quotas";
-import { PACK_BY_ID } from "@/lib/plans";
+import { PACK_BY_ID, PACK_IDS } from "@/lib/plans";
 
-const Body = z.object({ account: z.string().trim().min(3).max(200), pack: z.enum(["ai50", "bt100", "combo"]) });
+const Body = z.object({ account: z.string().trim().min(3).max(200), pack: z.enum(PACK_IDS) });
 
 /** Credits a recharge to an account by hand (e-mail or account id), until online payment opens. Admins only. */
 export async function POST(req: Request) {

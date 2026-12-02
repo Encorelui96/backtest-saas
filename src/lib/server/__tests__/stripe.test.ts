@@ -49,6 +49,8 @@ describe("prices", () => {
     expect(amountOf({ kind: "plan", plan: "trader", billing: "year" })).toBe(14900);
     expect(amountOf({ kind: "plan", plan: "pro", billing: "month" })).toBe(4900);
     expect(amountOf({ kind: "pack", pack: "combo" })).toBe(1200);
+    expect(amountOf({ kind: "pack", pack: "intensif" })).toBe(1899);
+    expect(amountOf({ kind: "pack", pack: "bt50" })).toBe(299);
   });
 
   it("puts the amount in the lookup key, so a new price makes a new Stripe price", () => {
@@ -107,7 +109,7 @@ describe("promotional code", () => {
   it("refuses another code, after the end date, or a recharge", async () => {
     expect(await promoRefusal("u1", "NOEL25", monthly, before)).toBe("Ce code n'existe pas.");
     expect(await promoRefusal("u1", "NOEL", monthly, Date.parse("2027-01-05T00:00:00+01:00"))).toBe("Ce code n'est plus valable.");
-    expect(await promoRefusal("u1", "NOEL", { kind: "pack", pack: "ai50" }, before)).toBe("Ce code ne vaut que pour un abonnement, pas pour une recharge.");
+    expect(await promoRefusal("u1", "NOEL", { kind: "pack", pack: "ai20" }, before)).toBe("Ce code ne vaut que pour un abonnement, pas pour une recharge.");
   });
 
   it("refuses an account that already had a subscription", async () => {

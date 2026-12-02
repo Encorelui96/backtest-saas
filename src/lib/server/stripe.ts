@@ -1,6 +1,6 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { PACK_BY_ID, PLANS, PROMO, isPromoCode, promoActive, promoPercent, type Billing, type PackId, type PlanId } from "@/lib/plans";
+import { PACK_BY_ID, PACK_IDS, PLANS, PROMO, isPromoCode, promoActive, promoPercent, type Billing, type PackId, type PlanId } from "@/lib/plans";
 import { query, queryOne } from "./db";
 import { isAdmin } from "./quotas";
 import type { SessionUser } from "./auth";
@@ -180,7 +180,7 @@ function makeAllPrices() {
   allMade ??= (async () => {
     for (const plan of ["trader", "advanced", "pro"] as const)
       for (const billing of ["month", "year"] as const) await priceFor({ kind: "plan", plan, billing });
-    for (const pack of ["ai50", "bt100", "combo"] as const) await priceFor({ kind: "pack", pack });
+    for (const pack of PACK_IDS) await priceFor({ kind: "pack", pack });
   })().catch((e) => {
     allMade = null;
     console.error("[stripe] prix non créés :", e);
@@ -424,7 +424,9 @@ interface CheckoutSession {
 /** Credits a paid recharge once (reason stripe:<session id>, unique per credit kind). */
 async function creditPack(session: CheckoutSession) {
   const userId = session.metadata?.user_id || session.client_reference_id;
-  const pack = session.metadata?.item?.match(/^pack:(ai50|bt100|combo)$/)?.[1] as PackId | undefined;
+  const id = session.metadata?.item?.match(/^pack:(\w+)$/)?.[1];
+  // Any pack ever sold, the ones no longer on sale included: a payment begun before a change is still credited.
+  const pack = id && id in PACK_BY_ID ? (id as PackId) : undefined;
   if (!userId || !pack) return;
   const exists = await queryOne<{ id: string }>(`SELECT id FROM "user" WHERE id = $1`, [userId]);
   if (!exists) return;
