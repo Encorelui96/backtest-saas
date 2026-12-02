@@ -4,7 +4,7 @@ import type { Interval } from "./types";
 
 /**
  * The offers, shared by the quotas (server) and the pricing page (browser).
- * Prices are what a customer pays, VAT included (TTC): the customers are individuals.
+ * Prices are what a customer pays: the business is under the VAT franchise (no VAT charged, legal.ts SALES.vat).
  */
 
 export type PlanId = "free" | "trader" | "advanced" | "pro";

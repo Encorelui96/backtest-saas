@@ -43,8 +43,8 @@ const FAQ: { q: string; a: string }[] = [
     a: "Chaque traduction d'une idée en règles est calculée par un modèle d'IA et coûte quelque chose à chaque fois. Une limite par offre garde les prix bas pour tout le monde. Le constructeur de règles manuel, lui, est illimité.",
   },
   {
-    q: "Les prix sont-ils TTC ? Y a-t-il un engagement ?",
-    a: "Les prix affichés sont TTC. Au mois, tu pourras arrêter quand tu veux. À l'année, tu paies 10 mois au lieu de 12.",
+    q: "Y a-t-il de la TVA en plus ? Y a-t-il un engagement ?",
+    a: "Non : le prix affiché est celui que tu paies (TVA non applicable, article 293 B du CGI). Au mois, tu arrêtes quand tu veux. À l'année, tu paies 10 mois au lieu de 12.",
   },
   {
     q: "Backtest Lab me dit-il quoi acheter ou vendre ?",

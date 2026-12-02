@@ -158,7 +158,7 @@ function French() {
         <p>
           <strong>Réclamation et médiation.</strong> Écris d&apos;abord à {EDITOR.email}. Si aucune solution n&apos;est trouvée, tu peux saisir gratuitement le médiateur de
           la consommation : <Fill value={SALES.mediator.name} />
-          {SALES.mediator.site && <> ({SALES.mediator.site})</>}.
+          {SALES.mediator.site && <> (<a href={SALES.mediator.site} target="_blank" rel="noopener noreferrer">{SALES.mediator.site.replace(/^https:\/\//, "")}</a>)</>}.
         </p>
       </Section>
 
@@ -262,7 +262,7 @@ function English() {
           backtestlab.fr; you accept them by ticking the box before paying. Nothing is sold in the mobile app.
         </p>
         <p>
-          <strong>Prices.</strong> In euros, those of the <Link href="/tarifs">Pricing</Link> page at the time of purchase. <Fill value={SALES.vat} lang="en" />.
+          <strong>Prices.</strong> In euros, those of the <Link href="/tarifs">Pricing</Link> page at the time of purchase. <Fill value={SALES.vatEn} lang="en" />.
         </p>
         <p>
           <strong>Payment.</strong> By card, on Stripe&apos;s secure page: Backtest Lab neither sees nor keeps card numbers. A receipt arrives by email; invoices are in{" "}
@@ -314,7 +314,7 @@ function English() {
         <p>
           <strong>Complaints and mediation.</strong> Write to {EDITOR.email} first. If no solution is found, you can refer the matter free of charge to the consumer
           mediator: <Fill value={SALES.mediator.name} lang="en" />
-          {SALES.mediator.site && <> ({SALES.mediator.site})</>}.
+          {SALES.mediator.site && <> (<a href={SALES.mediator.site} target="_blank" rel="noopener noreferrer">{SALES.mediator.site.replace(/^https:\/\//, "")}</a>)</>}.
         </p>
       </Section>
 

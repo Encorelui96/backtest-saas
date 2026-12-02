@@ -4,6 +4,7 @@ import { PACK_BY_ID, PACK_IDS, PLANS, PROMO, isPromoCode, promoActive, promoPerc
 import { Resend } from "resend";
 import { RETENTION, changeWhen, retentionCouponId, retentionOpen, type LeaveReason, type PaidPlan } from "@/lib/billing-rules";
 import { cancellationEmail } from "@/lib/billing-email";
+import { SALES } from "@/lib/legal";
 import type { Lang } from "@/lib/i18n";
 import { query, queryOne } from "./db";
 import { UserError } from "./errors";
@@ -199,7 +200,13 @@ async function customerOf(user: SessionUser): Promise<string> {
   const live = liveMode();
   const row = await queryOne<{ stripe_customer_id: string }>("SELECT stripe_customer_id FROM billing_customers WHERE user_id = $1 AND livemode = $2", [user.id, live]);
   if (row) return row.stripe_customer_id;
-  const created = await stripe<{ id: string }>("POST", "/customers", { email: user.email, name: user.name || undefined, metadata: { user_id: user.id } }, `customer-${live ? "live" : "test"}-${user.id}`);
+  // The VAT line at the foot of every invoice of this customer (franchise en base: no VAT, the mention is required).
+  const created = await stripe<{ id: string }>(
+    "POST",
+    "/customers",
+    { email: user.email, name: user.name || undefined, metadata: { user_id: user.id }, invoice_settings: { footer: SALES.vat } },
+    `customer-${live ? "live" : "test"}-${user.id}`,
+  );
   await query("INSERT INTO billing_customers (user_id, livemode, stripe_customer_id) VALUES ($1, $2, $3) ON CONFLICT (user_id, livemode) DO NOTHING", [user.id, live, created.id]);
   const kept = await queryOne<{ stripe_customer_id: string }>("SELECT stripe_customer_id FROM billing_customers WHERE user_id = $1 AND livemode = $2", [user.id, live]);
   return kept?.stripe_customer_id ?? created.id;
