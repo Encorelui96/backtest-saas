@@ -5,6 +5,7 @@ import { pageLang } from "@/lib/i18n/page";
 import { LevelToggle } from "@/components/learn";
 import { LearnSearch, type LearnItem } from "@/components/learn-search";
 import { FAQ_CONTENT } from "@/lib/learn/faq";
+import { LEARN_VIDEOS } from "@/lib/learn/videos";
 import { Card } from "@/components/ui";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/apprendre">): Promise<Metadata> {
@@ -125,6 +126,13 @@ export default async function LearnPage({ params }: PageProps<"/[lang]/apprendre
                 <dd className="mt-0.5 text-sm text-fg/85">{e.short}</dd>
                 {e.long && <dd className="mt-1 text-sm text-muted">{e.long}</dd>}
                 {e.example && <dd className="mt-1 text-xs text-accent/90">{t("Exemple : {0}", [e.example])}</dd>}
+                {LEARN_VIDEOS[e.id]?.map((v) => (
+                  <dd key={v.url} className="mt-1 text-xs">
+                    <a href={v.url} target="_blank" rel="noopener noreferrer" className="text-accent hover:underline">
+                      {t("▶ Vidéo : {0}", [v.title])}
+                    </a>
+                  </dd>
+                ))}
               </div>
             ))}
           </dl>

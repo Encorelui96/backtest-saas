@@ -10,6 +10,19 @@ export async function generateMetadata({ params }: PageProps<"/[lang]/nouveautes
 /** Newest first. Add a line each time something visible ships: users see the product moving. English: in the dictionary (lib/i18n/en.ts). */
 const CHANGES: { month: string; items: { title: string; text: string }[] }[] = [
   {
+    month: "Décembre 2026",
+    items: [
+      {
+        title: "Tarifs et réseaux dans Mon compte",
+        text: "Mon compte a un bouton vers la page Tarifs, et nos réseaux (X, Instagram, TikTok et maintenant YouTube), chacun à ses couleurs.",
+      },
+      {
+        title: "Nos vidéos dans Apprendre",
+        text: "Quand une de nos vidéos montre une notion à l'œuvre (RSI, plus haut et plus bas sur N bougies, FVG, frais, challenge prop firm), son lien est sous la définition.",
+      },
+    ],
+  },
+  {
     month: "Novembre 2026",
     items: [
       {
