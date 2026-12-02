@@ -274,7 +274,7 @@ function GivePlan() {
 function GrantCredits() {
   const tl = useT();
   const [account, setAccount] = useState("");
-  const [pack, setPack] = useState<PackId>("combo");
+  const [pack, setPack] = useState<PackId>("depannage");
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const grant = async (e: React.FormEvent) => {

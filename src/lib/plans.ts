@@ -135,6 +135,45 @@ export const PLANS: Record<PlanId, Plan> = {
 export const PAID_PLANS = [PLANS.trader, PLANS.advanced, PLANS.pro];
 
 /**
+ * The promotional code of the moment, for a first subscription only, until `endsAt` (Paris time):
+ * - monthly: a share off the first month(s), then the usual price;
+ * - yearly: a larger share off the first year, per offer, so the yearly billing stays the better deal.
+ * Pro keeps a smaller yearly share: its AI quota is the largest, so a heavy Pro user would cost
+ * more than a 60 % cheaper year brings.
+ * To end it early or start the next one, change these values: Stripe's coupons are made from them.
+ */
+export const PROMO = {
+  code: "NOEL",
+  /** The first moment the code no longer works: 5 January 2027 at midnight, Paris. */
+  endsAt: "2027-01-05T00:00:00+01:00",
+  month: { percentOff: 50, months: 1 },
+  year: { trader: 60, advanced: 60, pro: 50 } as Record<Exclude<PlanId, "free">, number>,
+} as const;
+
+/** The share off for an offer and a billing with the code; 0 for the free offer. */
+export function promoPercent(plan: PlanId, billing: Billing) {
+  if (plan === "free") return 0;
+  return billing === "year" ? PROMO.year[plan] : PROMO.month.percentOff;
+}
+
+/** The largest share the code gives, for the headline: "jusqu'à −60 %". */
+export const promoBest = () => Math.max(PROMO.month.percentOff, ...Object.values(PROMO.year));
+
+/** Whether the code still works at `now`. */
+export const promoActive = (now = Date.now()) => now < Date.parse(PROMO.endsAt);
+
+/** Whether `typed` is the code of the moment: any case, accents and spaces around ignored ("Noël" works). */
+export const isPromoCode = (typed: string | null | undefined) =>
+  (typed ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase() === PROMO.code;
+
+/** What the first payment costs with the code (the first month, or the first year), rounded to the cent. */
+export const promoPrice = (p: Plan, billing: Billing) =>
+  Math.round((billing === "year" ? p.yearly : p.monthly) * (100 - promoPercent(p.id, billing))) / 100;
+
+/** The last day the code works, for the messages: "4 janvier". */
+export const promoLastDay = () => new Date(Date.parse(PROMO.endsAt) - 1);
+
+/**
  * The offer priced on request. Not a plan: it has no quota of its own, the
  * accounts it covers stay on the plans above.
  */
@@ -177,28 +216,67 @@ export function historyMonths(plan: Plan) {
   return plan.historyDays === null ? null : Math.round(plan.historyDays / 30.44);
 }
 
-export type CreditKind = "ai" | "backtest";
-export type PackId = "ai50" | "bt100" | "combo";
+export type CreditKind = "ai" | "backtest" | "capture";
+
+/** The recharges on sale, in the order of the page. */
+export const PACK_IDS = ["bt50", "bt200", "bt600", "ai20", "ai60", "ai150", "cap50", "depannage", "intensif"] as const;
+/** Recharges no longer sold: kept so a payment begun before the change is still credited. */
+const OLD_PACK_IDS = ["ai50", "bt100", "combo"] as const;
+export type PackId = (typeof PACK_IDS)[number] | (typeof OLD_PACK_IDS)[number];
+
+/** The groups of the recharges section, each folded on the page. */
+export type PackGroup = "bundle" | "backtest" | "ai" | "capture";
 
 /**
- * One-off recharges, for when the month's quota runs out before the month
- * does. Credits never expire and are only used once the monthly quota is spent.
- * Priced above their cost: an AI translation costs about 5 to 10 cents.
+ * One-off recharges for subscribers, for when the month's quota runs out before the month does.
+ * Credits never expire and are only used once the monthly quota is spent.
+ * Three sizes a kind, the unit price falling with the size; the bundles cost less than their parts.
+ * Priced above their cost: an AI translation costs about 5 to 10 cents, a screenshot read about as much,
+ * and Stripe keeps about 1.5 % + 0.25 € a payment, hence nothing under 2.99 €.
+ * A subscriber who buys the largest ones every month pays more than the next offer up: that's on purpose.
  */
 export interface Pack {
   id: PackId;
+  group: PackGroup;
   label: string;
+  /** A bundle's name, shown above its contents. */
+  name?: string;
   price: number;
   credits: Partial<Record<CreditKind, number>>;
 }
 
 export const PACKS: Pack[] = [
-  { id: "ai50", label: "+50 traductions par l'IA", price: 9, credits: { ai: 50 } },
-  { id: "bt100", label: "+100 backtests", price: 5, credits: { backtest: 100 } },
-  { id: "combo", label: "+50 traductions et +100 backtests", price: 12, credits: { ai: 50, backtest: 100 } },
+  { id: "depannage", group: "bundle", name: "Pack Dépannage", label: "+100 backtests et +20 traductions par l'IA", price: 6.99, credits: { backtest: 100, ai: 20 } },
+  { id: "intensif", group: "bundle", name: "Pack Intensif", label: "+400 backtests et +60 traductions par l'IA", price: 18.99, credits: { backtest: 400, ai: 60 } },
+  { id: "bt50", group: "backtest", label: "+50 backtests", price: 2.99, credits: { backtest: 50 } },
+  { id: "bt200", group: "backtest", label: "+200 backtests", price: 7.99, credits: { backtest: 200 } },
+  { id: "bt600", group: "backtest", label: "+600 backtests", price: 18.99, credits: { backtest: 600 } },
+  { id: "ai20", group: "ai", label: "+20 traductions par l'IA", price: 3.99, credits: { ai: 20 } },
+  { id: "ai60", group: "ai", label: "+60 traductions par l'IA", price: 9.99, credits: { ai: 60 } },
+  { id: "ai150", group: "ai", label: "+150 traductions par l'IA", price: 21.99, credits: { ai: 150 } },
+  { id: "cap50", group: "capture", label: "+50 lectures de captures du journal", price: 4.99, credits: { capture: 50 } },
 ];
 
-export const PACK_BY_ID = Object.fromEntries(PACKS.map((p) => [p.id, p])) as Record<PackId, Pack>;
+const OLD_PACKS: Pack[] = [
+  { id: "ai50", group: "ai", label: "+50 traductions par l'IA", price: 9, credits: { ai: 50 } },
+  { id: "bt100", group: "backtest", label: "+100 backtests", price: 5, credits: { backtest: 100 } },
+  { id: "combo", group: "bundle", label: "+50 traductions et +100 backtests", price: 12, credits: { ai: 50, backtest: 100 } },
+];
+
+/** The cheapest way to buy at least `n` credits of a kind with the single-kind recharges, in euros. */
+function cheapest(kind: CreditKind, n: number): number {
+  const sizes = PACKS.filter((q) => q.group !== "bundle" && q.credits[kind]).map((q) => ({ n: q.credits[kind] ?? 0, price: q.price }));
+  const best = (left: number): number => (left <= 0 ? 0 : Math.min(...sizes.map((z) => z.price + best(left - z.n))));
+  return sizes.length ? best(n) : 0;
+}
+
+/** What a bundle's contents cost bought as single recharges, the cheapest way: its "au lieu de". */
+export function bundleRetail(p: Pack) {
+  const total = Object.entries(p.credits).reduce((sum, [kind, n]) => sum + cheapest(kind as CreditKind, n ?? 0), 0);
+  return Math.round(total * 100) / 100;
+}
+
+export const PACK_BY_ID = Object.fromEntries([...PACKS, ...OLD_PACKS].map((p) => [p.id, p])) as Record<PackId, Pack>;
 
 /** "12,50 €" or "€12.50", in the language of the page by default. */
 export function euros(n: number, lang: Lang = currentLang()) {

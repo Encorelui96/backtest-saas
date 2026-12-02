@@ -1,11 +1,11 @@
 "use client";
 
 import { currentLang, tr } from "@/lib/i18n";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link, useT } from "@/lib/client/i18n";
 import { authClient } from "@/lib/client/auth-client";
 import { api } from "@/lib/client/api";
-import { ENTERPRISE, PACKS, PLANS, euros, historyMonths, quoteHref, type Billing, type PackId, type Plan, type PlanId } from "@/lib/plans";
+import { ENTERPRISE, PACKS, PLANS, bundleRetail, PROMO, euros, historyMonths, isPromoCode, promoActive, promoBest, promoLastDay, promoPercent, promoPrice, quoteHref, type Billing, type PackId, type Plan, type PlanId } from "@/lib/plans";
 import { EDITOR } from "@/lib/legal";
 import { PROP_FIRMS, PROP_FIRMS_CHECKED } from "@/lib/prop-firms";
 import { Alert } from "./ui";
@@ -14,6 +14,17 @@ import { num } from "@/lib/client/format";
 const INTERVAL_LABELS: Record<string, string> = { "1m": "1 minute", "15m": "15 minutes", "1h": "1 heure" };
 const SHORT_INTERVALS: Record<string, string> = { "1m": "1 min", "15m": "15 min", "1h": "1 h" };
 const ORDER = Object.values(PLANS);
+
+/** For useSyncExternalStore: the date it reads never notifies. */
+const noSubscription = () => () => {};
+
+/** The folded groups of the recharges, bundles first: they are the better deal. */
+const PACK_GROUPS = [
+  { id: "bundle", title: "Packs", hint: "Backtests et traductions ensemble, moins cher qu'à l'unité" },
+  { id: "backtest", title: "Backtests", hint: "Pour tester plus de stratégies ce mois-ci" },
+  { id: "ai", title: "Traductions par l'IA", hint: "Pour écrire plus de stratégies en français" },
+  { id: "capture", title: "Lectures de captures du journal", hint: "Pour que l'IA lise plus de captures de trades" },
+] as const;
 
 /** "399 €", "569,99 $": a price as the firm gives it, in the language of the page. */
 function money(value: number, currency: "€" | "$") {
@@ -103,6 +114,42 @@ function Consent({ checked, onChange }: { checked: boolean; onChange: (v: boolea
   );
 }
 
+/** The code of the moment: what it gives, until when, and the field to type it in. */
+function PromoBox({ code, onCode, billing }: { code: string; onCode: (v: string) => void; billing: Billing }) {
+  const tl = useT();
+  const ok = isPromoCode(code);
+  return (
+    <section className="flex flex-col gap-2 rounded-xl border border-accent bg-accent/10 p-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:p-4">
+      <p>
+        <span className="font-semibold">{tl("Noël : jusqu'à −{0} % avec le code {1}", [promoBest(), PROMO.code])}</span>
+        <span className="text-muted">
+          {" · "}
+          {tl("−{0} % le premier mois, ou jusqu'à −{1} % sur la première année, pour un premier abonnement jusqu'au {2:date}", [
+            PROMO.month.percentOff,
+            Math.max(...Object.values(PROMO.year)),
+            promoLastDay().toISOString(),
+          ])}</span>
+      </p>
+      <div className="flex flex-col gap-1 sm:items-end">
+        <label className="flex items-center gap-2">
+          <span className="text-xs text-muted">{tl("Code promo")}</span>
+          <input
+            id="promo-code"
+            value={code}
+            onChange={(e) => onCode(e.target.value)}
+            placeholder={PROMO.code}
+            autoCapitalize="characters"
+            autoComplete="off"
+            maxLength={40}
+            className="num w-28 rounded-md border border-line bg-bg px-2 py-1 uppercase"
+          />
+        </label>
+        {ok && <span className="text-xs text-up">{billing === "month" ? tl("Code appliqué ✓ L'année est encore moins chère : regarde « À l'année ».") : tl("Code appliqué ✓")}</span>}
+      </div>
+    </section>
+  );
+}
+
 /** Four offers, Trader highlighted, then the one on quote; paid offers record interest until online payment opens, then go to Stripe. */
 export function Pricing() {
   const tl = useT();
@@ -114,6 +161,10 @@ export function Pricing() {
   const [pay, setPay] = useState<BillingState>({ open: false, test: false, subscription: null });
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  // The clock is read in the browser only: the page is prerendered, and the code ends on a date.
+  const promoOn = useSyncExternalStore(noSubscription, promoActive, () => false);
+  const promoApplies = promoOn && isPromoCode(code);
   const range = challengeRange();
 
   useEffect(() => {
@@ -153,7 +204,7 @@ export function Pricing() {
       setBusy(null);
     }
   };
-  const buy = (plan: PlanId) => go(plan, "/api/billing/checkout", { plan, billing, consent: true });
+  const buy = (plan: PlanId) => go(plan, "/api/billing/checkout", { plan, billing, consent: true, ...(promoApplies ? { promo: code.trim() } : {}) });
   const buyPack = (pack: PackId) => go(`pack:${pack}`, "/api/billing/checkout", { pack, consent: true });
   const manage = () => go("portal", "/api/billing/portal", {});
   const sub = pay.subscription;
@@ -193,6 +244,7 @@ export function Pricing() {
         <Alert tone="info">
           {tl("Le paiement en ligne n'est pas encore ouvert. Clique sur « Je veux cette offre » : c'est ce qui décidera quand l'ouvrir, et tu ne paies rien aujourd'hui.")}</Alert>
       )}
+      {promoOn && !sub && <PromoBox code={code} onCode={setCode} billing={billing} />}
       {pay.open && !sub && <Consent checked={consent} onChange={setConsent} />}
       {error && <Alert tone="error">{error}</Alert>}
 
@@ -200,7 +252,9 @@ export function Pricing() {
         {ORDER.map((p, i) => {
           const featured = p.id === "trader";
           const prev = i > 0 ? ORDER[i - 1] : null;
-          const price = billing === "year" ? p.yearly / 12 : p.monthly;
+          const discounted = promoApplies && p.monthly > 0;
+          const first = discounted ? promoPrice(p, billing) : null;
+          const price = billing === "year" ? (first ?? p.yearly) / 12 : (first ?? p.monthly);
           return (
             <section
               key={p.id}
@@ -210,11 +264,20 @@ export function Pricing() {
               <h2 className="text-lg font-semibold">{tl(p.label)}</h2>
               <p className="mt-1 min-h-10 text-sm text-muted">{tl(p.pitch)}</p>
               <div className="mt-3 flex items-baseline gap-1.5">
-                {billing === "year" && p.monthly > 0 && <s className="num text-base text-muted">{euros(p.monthly)}</s>}
+                {(billing === "year" || discounted) && p.monthly > 0 && <s className="num text-base text-muted">{euros(billing === "year" && discounted ? p.yearly / 12 : p.monthly)}</s>}
+                {discounted && <span className="rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-semibold text-white">−{promoPercent(p.id, billing)} %</span>}
                 <span className="num text-3xl font-semibold">{euros(price)}</span>
                 <span className="text-sm text-muted">{tl("/ mois")}</span>
               </div>
-              <p className="min-h-5 text-xs text-muted">{p.monthly === 0 ? tl("Gratuit, sans carte bancaire") : billing === "year" ? tl("{0} par an, 2 mois offerts", [euros(p.yearly)]) : tl("sans engagement")}</p>
+              <p className="min-h-5 text-xs text-muted">{p.monthly === 0
+                  ? tl("Gratuit, sans carte bancaire")
+                  : billing === "year"
+                    ? first !== null
+                      ? tl("{0} la première année au lieu de {1}, puis {1} par an", [euros(first), euros(p.yearly)])
+                      : tl("{0} par an, 2 mois offerts", [euros(p.yearly)])
+                    : first !== null
+                      ? tl("le premier mois, puis {0} par mois, sans engagement", [euros(p.monthly)])
+                      : tl("sans engagement")}</p>
               {prev && <p className="mt-4 text-xs font-semibold text-muted">{tl("Tout {0}, plus :", [tl(prev.label)])}</p>}
               <ul className={`${prev ? "mt-2" : "mt-4"} flex flex-1 flex-col gap-2 text-sm`}>
                 {highlights(p, prev).map((f) => (
@@ -355,28 +418,64 @@ export function Pricing() {
             <Consent checked={consent} onChange={setConsent} />
           </div>
         )}
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          {PACKS.map((p) => {
-            const id = `pack:${p.id}`;
+        {current === "free" && <p className="mt-3 text-sm">{tl("Les recharges sont réservées aux abonnés : choisis d'abord une offre ci-dessus.")}</p>}
+        <div className="mt-4 flex flex-col gap-2">
+          {PACK_GROUPS.map((g) => {
+            const packs = PACKS.filter((p) => p.group === g.id);
             return (
-              <div key={p.id} className={`flex flex-col rounded-lg border p-3 ${p.id === "combo" ? "border-accent" : "border-line"}`}>
-                <div className="font-medium">{tl(p.label)}</div>
-                <div className="num mt-1 text-2xl font-semibold">{euros(p.price)}</div>
-                <p className="text-xs text-muted">{p.id === "combo" ? tl("au lieu de {0}", [euros(PACKS[0].price + PACKS[1].price)]) : "paiement unique"}</p>
-                <div className="mt-3 flex-1" />
-                {pay.open ? (
-                  <button onClick={() => buyPack(p.id)} disabled={busy !== null} className="rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:border-accent disabled:opacity-60">
-                    {busy === id ? tl("Ouverture du paiement…") : tl("Acheter")}</button>
-                ) : wanted.includes(id) ? (
-                  <p className="text-sm text-up">{tl("C'est noté ✓")}</p>
-                ) : session ? (
-                  <button onClick={() => wantPack(p.id)} className="rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:border-accent">
-                    {tl("Je veux cette recharge")}</button>
-                ) : (
-                  <Link href="/connexion?mode=signup&next=/tarifs" className="rounded-md border border-line px-3 py-1.5 text-center text-sm font-medium hover:border-accent">
-                    {tl("Je veux cette recharge")}</Link>
-                )}
-              </div>
+              <details key={g.id} className="group rounded-lg border border-line open:border-accent/60">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
+                  <span className="flex flex-col">
+                    <span className="font-medium">{tl(g.title)}</span>
+                    <span className="text-xs text-muted">{tl(g.hint)}</span>
+                  </span>
+                  <span className="flex shrink-0 items-center gap-2 text-sm text-muted">
+                    {tl("dès {0}", [euros(Math.min(...packs.map((p) => p.price)))])}
+                    <span aria-hidden className="transition-transform group-open:rotate-180">
+                      ▾
+                    </span>
+                  </span>
+                </summary>
+                <ul className="flex flex-col divide-y divide-line border-t border-line">
+                  {packs.map((p) => {
+                    const id = `pack:${p.id}`;
+                    const units = Object.values(p.credits)[0] ?? 1;
+                    const cents = (p.price * 100) / units;
+                    return (
+                      <li key={p.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5">
+                        <span className="min-w-0 flex-1">
+                          {p.name && <span className="block font-medium">{tl(p.name)}</span>}
+                          <span className={p.name ? "text-sm text-muted" : "font-medium"}>{tl(p.label)}</span>
+                          <span className="block text-xs text-muted">
+                            {p.group === "bundle"
+                              ? tl("au lieu de {0} en recharges séparées", [euros(bundleRetail(p))])
+                              : tl("soit {0} centimes l'unité", [num(cents, cents < 10 ? 1 : 0)])}
+                          </span>
+                        </span>
+                        <span className="num text-lg font-semibold">{euros(p.price)}</span>
+                        <span className="w-full sm:w-auto">
+                          {current === "free" ? null : pay.open ? (
+                            <button
+                              onClick={() => buyPack(p.id)}
+                              disabled={busy !== null}
+                              className="w-full rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:border-accent disabled:opacity-60 sm:w-auto"
+                            >
+                              {busy === id ? tl("Ouverture du paiement…") : tl("Acheter")}</button>
+                          ) : wanted.includes(id) ? (
+                            <span className="text-sm text-up">{tl("C'est noté ✓")}</span>
+                          ) : session ? (
+                            <button onClick={() => wantPack(p.id)} className="w-full rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:border-accent sm:w-auto">
+                              {tl("Je veux cette recharge")}</button>
+                          ) : (
+                            <Link href="/connexion?mode=signup&next=/tarifs" className="block rounded-md border border-line px-3 py-1.5 text-center text-sm font-medium hover:border-accent">
+                              {tl("Je veux cette recharge")}</Link>
+                          )}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </details>
             );
           })}
         </div>

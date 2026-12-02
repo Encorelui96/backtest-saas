@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("../db", () => ({ query: vi.fn(async () => []), queryOne: vi.fn(async () => null), transaction: vi.fn() }));
 
-const { amountOf, billingOpenFor, formEncode, liveMode, lookupKey, planOfPrice, stripeEnabled, verifySignature } = await import("../stripe");
+const { amountOf, billingOpenFor, couponId, formEncode, liveMode, lookupKey, planOfPrice, promoRefusal, stripeEnabled, verifySignature } = await import("../stripe");
+const db = await import("../db");
 
 const env = { ...process.env };
 afterEach(() => {
@@ -48,6 +49,8 @@ describe("prices", () => {
     expect(amountOf({ kind: "plan", plan: "trader", billing: "year" })).toBe(14900);
     expect(amountOf({ kind: "plan", plan: "pro", billing: "month" })).toBe(4900);
     expect(amountOf({ kind: "pack", pack: "combo" })).toBe(1200);
+    expect(amountOf({ kind: "pack", pack: "intensif" })).toBe(1899);
+    expect(amountOf({ kind: "pack", pack: "bt50" })).toBe(299);
   });
 
   it("puts the amount in the lookup key, so a new price makes a new Stripe price", () => {
@@ -86,5 +89,37 @@ describe("who can pay", () => {
     process.env.STRIPE_SECRET_KEY = "sk_live_abc";
     expect(liveMode()).toBe(true);
     expect(billingOpenFor(someone)).toBe(true);
+  });
+});
+
+describe("promotional code", () => {
+  const monthly = { kind: "plan", plan: "trader", billing: "month" } as const;
+  const before = Date.parse("2026-12-24T12:00:00+01:00");
+
+  it("works for a first monthly subscription, in any case, until the end date", async () => {
+    expect(await promoRefusal("u1", "NOEL", monthly, before)).toBeNull();
+    expect(await promoRefusal("u1", " noel ", monthly, before)).toBeNull();
+    expect(await promoRefusal("u1", "NOEL", monthly, Date.parse("2027-01-04T23:59:00+01:00"))).toBeNull();
+  });
+
+  it("works for a yearly subscription too", async () => {
+    expect(await promoRefusal("u1", "NOEL", { ...monthly, billing: "year" }, before)).toBeNull();
+  });
+
+  it("refuses another code, after the end date, or a recharge", async () => {
+    expect(await promoRefusal("u1", "NOEL25", monthly, before)).toBe("Ce code n'existe pas.");
+    expect(await promoRefusal("u1", "NOEL", monthly, Date.parse("2027-01-05T00:00:00+01:00"))).toBe("Ce code n'est plus valable.");
+    expect(await promoRefusal("u1", "NOEL", { kind: "pack", pack: "ai20" }, before)).toBe("Ce code ne vaut que pour un abonnement, pas pour une recharge.");
+  });
+
+  it("refuses an account that already had a subscription", async () => {
+    vi.mocked(db.queryOne).mockResolvedValueOnce({ "?column?": 1 });
+    expect(await promoRefusal("u1", "NOEL", monthly, before)).toBe("Ce code est réservé à un premier abonnement.");
+  });
+
+  it("names each coupon after its terms", () => {
+    expect(couponId("trader", "month")).toBe("bl_noel_m50_1m");
+    expect(couponId("trader", "year")).toBe("bl_noel_y60");
+    expect(couponId("pro", "year")).toBe("bl_noel_y50");
   });
 });

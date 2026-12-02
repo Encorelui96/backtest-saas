@@ -22,7 +22,7 @@ interface Me {
     backtests: number;
     ai: number;
     resetsAt: string;
-    credits: { ai: number; backtest: number };
+    credits: { ai: number; backtest: number; capture?: number };
   } | null;
   billing?: {
     open: boolean;
@@ -134,6 +134,13 @@ export function Account() {
                 u.credits.backtest > 1 ? "s" : "",
                 <span key="a" className="num font-semibold">{u.credits.ai}</span>,
                 u.credits.ai > 1 ? "s" : "",
+              ])}</p>
+          )}
+          {(u.credits.capture ?? 0) > 0 && (
+            <p className="text-sm">
+              {rich(tl("Crédits de recharge du journal : {0} lecture{1} de captures, utilisées une fois le quota du mois épuisé."), [
+                <span key="c" className="num font-semibold">{u.credits.capture}</span>,
+                (u.credits.capture ?? 0) > 1 ? "s" : "",
               ])}</p>
           )}
           {me.billing && <BillingBlock billing={me.billing} />}

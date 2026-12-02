@@ -1,6 +1,6 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { PACK_BY_ID, PLANS, type Billing, type PackId, type PlanId } from "@/lib/plans";
+import { PACK_BY_ID, PACK_IDS, PLANS, PROMO, isPromoCode, promoActive, promoPercent, type Billing, type PackId, type PlanId } from "@/lib/plans";
 import { query, queryOne } from "./db";
 import { isAdmin } from "./quotas";
 import type { SessionUser } from "./auth";
@@ -180,7 +180,7 @@ function makeAllPrices() {
   allMade ??= (async () => {
     for (const plan of ["trader", "advanced", "pro"] as const)
       for (const billing of ["month", "year"] as const) await priceFor({ kind: "plan", plan, billing });
-    for (const pack of ["ai50", "bt100", "combo"] as const) await priceFor({ kind: "pack", pack });
+    for (const pack of PACK_IDS) await priceFor({ kind: "pack", pack });
   })().catch((e) => {
     allMade = null;
     console.error("[stripe] prix non créés :", e);
@@ -317,19 +317,77 @@ export function siteUrl() {
   return (process.env.SITE_URL || process.env.BETTER_AUTH_URL || "https://backtestlab.fr").replace(/\/$/, "");
 }
 
+/* ---------- Promotional code ---------- */
+
+/** How many invoices the coupon lowers: the first month(s) of a monthly subscription, the first year of a yearly one. */
+const promoInvoices = (billing: Billing) => (billing === "year" ? 1 : PROMO.month.months);
+
+/** Stripe's coupon for the code on an offer and billing: its id carries its terms, so new terms make a new coupon. */
+export function couponId(plan: Exclude<PlanId, "free">, billing: Billing) {
+  const pct = promoPercent(plan, billing);
+  return billing === "year" ? `bl_${PROMO.code.toLowerCase()}_y${pct}` : `bl_${PROMO.code.toLowerCase()}_m${pct}_${promoInvoices(billing)}m`;
+}
+
+/** Whether the account ever had a subscription in this mode, whatever became of it: the code is for a first one. */
+async function everSubscribed(userId: string) {
+  return Boolean(await queryOne("SELECT 1 FROM subscriptions WHERE user_id = $1 AND livemode = $2 LIMIT 1", [userId, liveMode()]));
+}
+
+/**
+ * Why `code` can't be used for `item` by this account, or null when it can. Checked by the server:
+ * the page only shows the lowered price.
+ */
+export async function promoRefusal(userId: string, code: string, item: Item, now = Date.now()): Promise<string | null> {
+  if (!isPromoCode(code)) return "Ce code n'existe pas.";
+  if (!promoActive(now)) return "Ce code n'est plus valable.";
+  if (item.kind !== "plan") return "Ce code ne vaut que pour un abonnement, pas pour une recharge.";
+  if (await everSubscribed(userId)) return "Ce code est réservé à un premier abonnement.";
+  return null;
+}
+
+/** The coupon for an offer and billing, made on first use in whichever mode the key is, usable until the end date. */
+async function ensureCoupon(plan: Exclude<PlanId, "free">, billing: Billing): Promise<string> {
+  const id = couponId(plan, billing);
+  try {
+    await stripe("GET", `/coupons/${id}`);
+    return id;
+  } catch (e) {
+    if (!(e instanceof StripeError && e.status === 404)) throw e;
+  }
+  const pct = promoPercent(plan, billing);
+  const invoices = promoInvoices(billing);
+  try {
+    await stripe("POST", "/coupons", {
+      id,
+      name: billing === "year" ? `${PROMO.code} −${pct} % la première année` : `${PROMO.code} −${pct} % ${invoices > 1 ? `les ${invoices} premiers mois` : "le premier mois"}`,
+      percent_off: pct,
+      // "once": the first invoice only, a month or a whole year; "repeating": several monthly invoices.
+      ...(invoices > 1 ? { duration: "repeating", duration_in_months: invoices } : { duration: "once" }),
+      redeem_by: Math.floor(Date.parse(PROMO.endsAt) / 1000),
+      metadata: { app: "backtestlab", code: PROMO.code },
+    });
+  } catch (e) {
+    // Two buyers at the same moment: the other request made it.
+    if (!(e instanceof StripeError && e.code === "resource_already_exists")) throw e;
+  }
+  return id;
+}
+
 /** A Stripe Checkout page for a subscription or a recharge; its address, to send the browser to. */
-export async function createCheckout(user: SessionUser, item: Item, lang: "fr" | "en"): Promise<string> {
+export async function createCheckout(user: SessionUser, item: Item, lang: "fr" | "en", promo = false): Promise<string> {
   const customer = await customerOf(user);
   const price = await priceFor(item);
   void makeAllPrices();
   const prefix = lang === "en" ? "/en" : "";
   const base = siteUrl();
-  const metadata = { user_id: user.id, item: itemLabel(item), terms: TERMS_VERSION };
+  const discount = promo && item.kind === "plan" ? await ensureCoupon(item.plan, item.billing) : null;
+  const metadata = { user_id: user.id, item: itemLabel(item), terms: TERMS_VERSION, ...(discount ? { promo: PROMO.code } : {}) };
   const session = await stripe<{ id: string; url: string }>("POST", "/checkout/sessions", {
     mode: item.kind === "plan" ? "subscription" : "payment",
     customer,
     client_reference_id: user.id,
     line_items: [{ price, quantity: 1 }],
+    ...(discount ? { discounts: [{ coupon: discount }] } : {}),
     locale: lang,
     metadata,
     ...(item.kind === "plan" ? { subscription_data: { metadata } } : { payment_intent_data: { metadata } }),
@@ -366,7 +424,9 @@ interface CheckoutSession {
 /** Credits a paid recharge once (reason stripe:<session id>, unique per credit kind). */
 async function creditPack(session: CheckoutSession) {
   const userId = session.metadata?.user_id || session.client_reference_id;
-  const pack = session.metadata?.item?.match(/^pack:(ai50|bt100|combo)$/)?.[1] as PackId | undefined;
+  const id = session.metadata?.item?.match(/^pack:(\w+)$/)?.[1];
+  // Any pack ever sold, the ones no longer on sale included: a payment begun before a change is still credited.
+  const pack = id && id in PACK_BY_ID ? (id as PackId) : undefined;
   if (!userId || !pack) return;
   const exists = await queryOne<{ id: string }>(`SELECT id FROM "user" WHERE id = $1`, [userId]);
   if (!exists) return;
