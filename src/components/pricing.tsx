@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Link, useT } from "@/lib/client/i18n";
 import { authClient } from "@/lib/client/auth-client";
 import { api } from "@/lib/client/api";
-import { ENTERPRISE, PACKS, PLANS, PROMO, euros, historyMonths, isPromoCode, promoActive, promoLastDay, promoPrice, quoteHref, type Billing, type PackId, type Plan, type PlanId } from "@/lib/plans";
+import { ENTERPRISE, PACKS, PLANS, PROMO, euros, historyMonths, isPromoCode, promoActive, promoBest, promoLastDay, promoPercent, promoPrice, quoteHref, type Billing, type PackId, type Plan, type PlanId } from "@/lib/plans";
 import { EDITOR } from "@/lib/legal";
 import { PROP_FIRMS, PROP_FIRMS_CHECKED } from "@/lib/prop-firms";
 import { Alert } from "./ui";
@@ -110,10 +110,14 @@ function PromoBox({ code, onCode, billing }: { code: string; onCode: (v: string)
   return (
     <section className="flex flex-col gap-2 rounded-xl border border-accent bg-accent/10 p-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:p-4">
       <p>
-        <span className="font-semibold">{tl("Noël : −{0} % pendant {1} mois avec le code {2}", [PROMO.percentOff, PROMO.months, PROMO.code])}</span>
+        <span className="font-semibold">{tl("Noël : jusqu'à −{0} % avec le code {1}", [promoBest(), PROMO.code])}</span>
         <span className="text-muted">
           {" · "}
-          {tl("sur un premier abonnement au mois, jusqu'au {0:date}", [promoLastDay().toISOString()])}</span>
+          {tl("−{0} % le premier mois, ou jusqu'à −{1} % sur la première année, pour un premier abonnement jusqu'au {2:date}", [
+            PROMO.month.percentOff,
+            Math.max(...Object.values(PROMO.year)),
+            promoLastDay().toISOString(),
+          ])}</span>
       </p>
       <div className="flex flex-col gap-1 sm:items-end">
         <label className="flex items-center gap-2">
@@ -129,10 +133,7 @@ function PromoBox({ code, onCode, billing }: { code: string; onCode: (v: string)
             className="num w-28 rounded-md border border-line bg-bg px-2 py-1 uppercase"
           />
         </label>
-        {ok && (
-          <span className={`text-xs ${billing === "month" ? "text-up" : "text-muted"}`}>
-            {billing === "month" ? tl("Code appliqué ✓") : tl("Le code vaut pour l'abonnement au mois : passe sur « Au mois ».")}</span>
-        )}
+        {ok && <span className="text-xs text-up">{billing === "month" ? tl("Code appliqué ✓ L'année est encore moins chère : regarde « À l'année ».") : tl("Code appliqué ✓")}</span>}
       </div>
     </section>
   );
@@ -151,7 +152,7 @@ export function Pricing() {
   const [busy, setBusy] = useState<string | null>(null);
   const [code, setCode] = useState("");
   const promoOn = promoActive();
-  const promoApplies = promoOn && billing === "month" && isPromoCode(code);
+  const promoApplies = promoOn && isPromoCode(code);
   const range = challengeRange();
 
   useEffect(() => {
@@ -240,7 +241,8 @@ export function Pricing() {
           const featured = p.id === "trader";
           const prev = i > 0 ? ORDER[i - 1] : null;
           const discounted = promoApplies && p.monthly > 0;
-          const price = billing === "year" ? p.yearly / 12 : discounted ? promoPrice(p) : p.monthly;
+          const first = discounted ? promoPrice(p, billing) : null;
+          const price = billing === "year" ? (first ?? p.yearly) / 12 : (first ?? p.monthly);
           return (
             <section
               key={p.id}
@@ -250,16 +252,19 @@ export function Pricing() {
               <h2 className="text-lg font-semibold">{tl(p.label)}</h2>
               <p className="mt-1 min-h-10 text-sm text-muted">{tl(p.pitch)}</p>
               <div className="mt-3 flex items-baseline gap-1.5">
-                {(billing === "year" || discounted) && p.monthly > 0 && <s className="num text-base text-muted">{euros(p.monthly)}</s>}
+                {(billing === "year" || discounted) && p.monthly > 0 && <s className="num text-base text-muted">{euros(billing === "year" && discounted ? p.yearly / 12 : p.monthly)}</s>}
+                {discounted && <span className="rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-semibold text-white">−{promoPercent(p.id, billing)} %</span>}
                 <span className="num text-3xl font-semibold">{euros(price)}</span>
                 <span className="text-sm text-muted">{tl("/ mois")}</span>
               </div>
               <p className="min-h-5 text-xs text-muted">{p.monthly === 0
                   ? tl("Gratuit, sans carte bancaire")
                   : billing === "year"
-                    ? tl("{0} par an, 2 mois offerts", [euros(p.yearly)])
-                    : discounted
-                      ? tl("les {0} premiers mois, puis {1} par mois, sans engagement", [PROMO.months, euros(p.monthly)])
+                    ? first !== null
+                      ? tl("{0} la première année au lieu de {1}, puis {1} par an", [euros(first), euros(p.yearly)])
+                      : tl("{0} par an, 2 mois offerts", [euros(p.yearly)])
+                    : first !== null
+                      ? tl("le premier mois, puis {0} par mois, sans engagement", [euros(p.monthly)])
                       : tl("sans engagement")}</p>
               {prev && <p className="mt-4 text-xs font-semibold text-muted">{tl("Tout {0}, plus :", [tl(prev.label)])}</p>}
               <ul className={`${prev ? "mt-2" : "mt-4"} flex flex-1 flex-col gap-2 text-sm`}>

@@ -135,18 +135,29 @@ export const PLANS: Record<PlanId, Plan> = {
 export const PAID_PLANS = [PLANS.trader, PLANS.advanced, PLANS.pro];
 
 /**
- * The promotional code of the moment: a share off the first months of a monthly subscription, for a
- * first subscription only, until `endsAt` (Paris time). The yearly billing keeps its two free months:
- * half off a whole year would cost more than it brings on the heavy users.
- * To end it early or start the next one, change these values: Stripe's coupon is made from them.
+ * The promotional code of the moment, for a first subscription only, until `endsAt` (Paris time):
+ * - monthly: a share off the first month(s), then the usual price;
+ * - yearly: a larger share off the first year, per offer, so the yearly billing stays the better deal.
+ * Pro keeps a smaller yearly share: its AI quota is the largest, so a heavy Pro user would cost
+ * more than a 60 % cheaper year brings.
+ * To end it early or start the next one, change these values: Stripe's coupons are made from them.
  */
 export const PROMO = {
   code: "NOEL",
-  percentOff: 50,
-  months: 3,
   /** The first moment the code no longer works: 5 January 2027 at midnight, Paris. */
   endsAt: "2027-01-05T00:00:00+01:00",
+  month: { percentOff: 50, months: 1 },
+  year: { trader: 60, advanced: 60, pro: 50 } as Record<Exclude<PlanId, "free">, number>,
 } as const;
+
+/** The share off for an offer and a billing with the code; 0 for the free offer. */
+export function promoPercent(plan: PlanId, billing: Billing) {
+  if (plan === "free") return 0;
+  return billing === "year" ? PROMO.year[plan] : PROMO.month.percentOff;
+}
+
+/** The largest share the code gives, for the headline: "jusqu'à −60 %". */
+export const promoBest = () => Math.max(PROMO.month.percentOff, ...Object.values(PROMO.year));
 
 /** Whether the code still works at `now`. */
 export const promoActive = (now = Date.now()) => now < Date.parse(PROMO.endsAt);
@@ -155,8 +166,9 @@ export const promoActive = (now = Date.now()) => now < Date.parse(PROMO.endsAt);
 export const isPromoCode = (typed: string | null | undefined) =>
   (typed ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase() === PROMO.code;
 
-/** The monthly price with the code, rounded to the cent. */
-export const promoPrice = (p: Plan) => Math.round(p.monthly * (100 - PROMO.percentOff)) / 100;
+/** What the first payment costs with the code (the first month, or the first year), rounded to the cent. */
+export const promoPrice = (p: Plan, billing: Billing) =>
+  Math.round((billing === "year" ? p.yearly : p.monthly) * (100 - promoPercent(p.id, billing))) / 100;
 
 /** The last day the code works, for the messages: "4 janvier". */
 export const promoLastDay = () => new Date(Date.parse(PROMO.endsAt) - 1);

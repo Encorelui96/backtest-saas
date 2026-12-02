@@ -100,11 +100,14 @@ describe("promotional code", () => {
     expect(await promoRefusal("u1", "NOEL", monthly, Date.parse("2027-01-04T23:59:00+01:00"))).toBeNull();
   });
 
-  it("refuses another code, after the end date, a yearly subscription or a recharge", async () => {
+  it("works for a yearly subscription too", async () => {
+    expect(await promoRefusal("u1", "NOEL", { ...monthly, billing: "year" }, before)).toBeNull();
+  });
+
+  it("refuses another code, after the end date, or a recharge", async () => {
     expect(await promoRefusal("u1", "NOEL25", monthly, before)).toBe("Ce code n'existe pas.");
     expect(await promoRefusal("u1", "NOEL", monthly, Date.parse("2027-01-05T00:00:00+01:00"))).toBe("Ce code n'est plus valable.");
-    expect(await promoRefusal("u1", "NOEL", { ...monthly, billing: "year" }, before)).toBe("Ce code ne vaut que pour un abonnement au mois.");
-    expect(await promoRefusal("u1", "NOEL", { kind: "pack", pack: "ai50" }, before)).toBe("Ce code ne vaut que pour un abonnement au mois.");
+    expect(await promoRefusal("u1", "NOEL", { kind: "pack", pack: "ai50" }, before)).toBe("Ce code ne vaut que pour un abonnement, pas pour une recharge.");
   });
 
   it("refuses an account that already had a subscription", async () => {
@@ -112,7 +115,9 @@ describe("promotional code", () => {
     expect(await promoRefusal("u1", "NOEL", monthly, before)).toBe("Ce code est réservé à un premier abonnement.");
   });
 
-  it("names the coupon after its terms", () => {
-    expect(couponId()).toBe("bl_noel_50_3m");
+  it("names each coupon after its terms", () => {
+    expect(couponId("trader", "month")).toBe("bl_noel_m50_1m");
+    expect(couponId("trader", "year")).toBe("bl_noel_y60");
+    expect(couponId("pro", "year")).toBe("bl_noel_y50");
   });
 });
