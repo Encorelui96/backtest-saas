@@ -1,7 +1,7 @@
 "use client";
 
 import { currentLang, tr } from "@/lib/i18n";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link, useT } from "@/lib/client/i18n";
 import { authClient } from "@/lib/client/auth-client";
 import { api } from "@/lib/client/api";
@@ -14,6 +14,9 @@ import { num } from "@/lib/client/format";
 const INTERVAL_LABELS: Record<string, string> = { "1m": "1 minute", "15m": "15 minutes", "1h": "1 heure" };
 const SHORT_INTERVALS: Record<string, string> = { "1m": "1 min", "15m": "15 min", "1h": "1 h" };
 const ORDER = Object.values(PLANS);
+
+/** For useSyncExternalStore: the date it reads never notifies. */
+const noSubscription = () => () => {};
 
 /** The folded groups of the recharges, bundles first: they are the better deal. */
 const PACK_GROUPS = [
@@ -159,7 +162,8 @@ export function Pricing() {
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [code, setCode] = useState("");
-  const promoOn = promoActive();
+  // The clock is read in the browser only: the page is prerendered, and the code ends on a date.
+  const promoOn = useSyncExternalStore(noSubscription, promoActive, () => false);
   const promoApplies = promoOn && isPromoCode(code);
   const range = challengeRange();
 
