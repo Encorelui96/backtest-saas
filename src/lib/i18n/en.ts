@@ -2273,10 +2273,10 @@ export const EN: Record<string, string> = {
   "Nos strats testées en vidéo et les nouveautés de Backtest Lab.": "Strategies tested on video, and what's new at Backtest Lab.",
   "Voir la vidéo sur YouTube →": "Watch on YouTube (in French) →",
   "Vidéo bientôt": "Video coming soon",
-  "On teste cet indicateur sur des années de cours, frais compris.": "We test this indicator over years of prices, fees included.",
+  "L'indicateur expliqué simplement, puis testé sur des années de cours, frais compris.": "The indicator explained simply, then tested over years of prices, fees included.",
   "Décembre 2026": "December 2026",
   "Tarifs et réseaux dans Mon compte": "Pricing and social links in My account",
   "Mon compte a un bouton vers la page Tarifs, et nos réseaux (X, Instagram, TikTok et maintenant YouTube), chacun à ses couleurs.": "My account has a button to the Pricing page, and our social accounts (X, Instagram, TikTok and now YouTube), each in its own colours.",
   "Nos vidéos dans Apprendre": "Our videos in Learn",
-  "Sous chaque indicateur testé en vidéo longue, une case montre sa miniature et l'ouvre sur YouTube. Première : la règle RSI 30/70 sur 4 marchés ; les suivantes arrivent.": "Under each indicator tested in a long video, a box shows its thumbnail and opens it on YouTube. First up: the RSI 30/70 rule on 4 markets; more are coming. The videos are in French.",
+  "Sous chaque indicateur, une case vidéo : la miniature et le lien quand la vidéo longue est sortie, « Vidéo bientôt » en attendant. Première : la règle RSI 30/70 sur 4 marchés.": "Under each indicator, a video box: its thumbnail and link once the long video is out, « Video coming soon » until then. First up: the RSI 30/70 rule on 4 markets. The videos are in French.",
 };

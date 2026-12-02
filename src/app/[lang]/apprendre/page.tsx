@@ -5,7 +5,7 @@ import { pageLang } from "@/lib/i18n/page";
 import { LevelToggle } from "@/components/learn";
 import { LearnSearch, type LearnItem } from "@/components/learn-search";
 import { FAQ_CONTENT } from "@/lib/learn/faq";
-import { LEARN_VIDEOS, thumbnailOf } from "@/lib/learn/videos";
+import { thumbnailOf, videosOf } from "@/lib/learn/videos";
 import { Card } from "@/components/ui";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/apprendre">): Promise<Metadata> {
@@ -126,7 +126,7 @@ export default async function LearnPage({ params }: PageProps<"/[lang]/apprendre
                 <dd className="mt-0.5 text-sm text-fg/85">{e.short}</dd>
                 {e.long && <dd className="mt-1 text-sm text-muted">{e.long}</dd>}
                 {e.example && <dd className="mt-1 text-xs text-accent/90">{t("Exemple : {0}", [e.example])}</dd>}
-                {LEARN_VIDEOS[e.id]?.map((v, i) =>
+                {videosOf(e).map((v, i) =>
                   v.url ? (
                     <dd key={v.url} className="mt-2 max-w-sm">
                       <a
@@ -155,7 +155,7 @@ export default async function LearnPage({ params }: PageProps<"/[lang]/apprendre
                       </span>
                       <span className="block px-3 py-2">
                         <span className="block text-sm font-medium">{t("Vidéo bientôt")}</span>
-                        <span className="mt-0.5 block text-xs text-muted">{t("On teste cet indicateur sur des années de cours, frais compris.")}</span>
+                        <span className="mt-0.5 block text-xs text-muted">{t("L'indicateur expliqué simplement, puis testé sur des années de cours, frais compris.")}</span>
                       </span>
                     </dd>
                   ),

@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { GLOSSARY } from "../learn/glossary";
-import { LEARN_VIDEOS, thumbnailOf, youtubeId } from "../learn/videos";
+import { LEARN_VIDEOS, NOT_INDICATORS, thumbnailOf, videosOf, youtubeId } from "../learn/videos";
 import { SOCIAL_LINKS } from "../social";
 
 describe("learn videos", () => {
@@ -28,8 +28,16 @@ describe("learn videos", () => {
     }
   });
 
-  it("lets a video still to come wait without a link", () => {
-    for (const v of Object.values(LEARN_VIDEOS).flat()) if (v.url === undefined) expect(v.title).toBeUndefined();
+  it("puts a video box under every indicator, « Vidéo bientôt » until its video is out", () => {
+    const rules = GLOSSARY.filter((e) => e.category === "regles");
+    for (const id of NOT_INDICATORS) expect(rules.some((e) => e.id === id), id).toBe(true);
+    for (const e of rules) {
+      const boxes = videosOf(e);
+      if (NOT_INDICATORS.includes(e.id)) expect(boxes, e.id).toEqual([]);
+      else expect(boxes.length, e.id).toBeGreaterThan(0);
+    }
+    expect(videosOf({ id: "rsi", category: "regles" })[0].url).toBeDefined();
+    expect(videosOf({ id: "frais", category: "couts" })).toEqual([]);
   });
 
   it("lists the YouTube channel with the other networks", () => {
