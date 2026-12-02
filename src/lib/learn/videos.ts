@@ -13,6 +13,14 @@ export interface LearnVideo {
 
 export const LEARN_VIDEOS: Record<string, LearnVideo[]> = {
   rsi: [{ title: "J'ai testé la règle RSI 30/70 sur 4 marchés (5 ans, vrais frais)", url: "https://www.youtube.com/watch?v=3lp7_EqTZBk" }],
+  // Still to come, from the strategies already tested (cerveau, « Autres stratégies testées » and the « Je teste ta strat » series).
+  niveaux: [{}], // Tortues 20/10
+  squeeze: [{}], // cassure après compression
+  keltner: [{}], // NQ 15 min, cassure Keltner
+  "plage-horaire": [{}], // range de la nuit, Nasdaq
+  ichimoku: [{}], // Tenkan / Kijun sur le bitcoin
+  "bougie-interieure": [{}], // inside day
+  fvg: [{}], // ICT, retour dans le FVG
 };
 
 /** The 11-character YouTube id of a watch link. */
