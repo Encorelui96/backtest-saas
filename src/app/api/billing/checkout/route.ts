@@ -4,11 +4,12 @@ import { handle } from "@/lib/server/http";
 import { langOf, requestInApp } from "@/lib/server/lang";
 import { UserError } from "@/lib/server/errors";
 import { limitPerMinute } from "@/lib/server/rate-limit";
-import { billingOpenFor, createCheckout, createPortal, subscriptionOf, type Item } from "@/lib/server/stripe";
+import { billingOpenFor, createCheckout, createPortal, promoRefusal, subscriptionOf, type Item } from "@/lib/server/stripe";
 
 const Body = z.intersection(
   // The buyer ticked the terms of sale and asked for immediate access: the page refuses to pay otherwise.
-  z.object({ consent: z.literal(true) }),
+  // An optional promotional code, checked below; empty means none.
+  z.object({ consent: z.literal(true), promo: z.string().max(40).optional() }),
   z.union([
     z.object({ plan: z.enum(["trader", "advanced", "pro"]), billing: z.enum(["month", "year"]) }),
     z.object({ pack: z.enum(["ai50", "bt100", "combo"]) }),
@@ -33,6 +34,11 @@ export async function POST(req: Request) {
       const url = await createPortal(user, lang);
       if (url) return Response.json({ url, portal: true });
     }
-    return Response.json({ url: await createCheckout(user, item, lang) });
+    const code = body.promo?.trim();
+    if (code) {
+      const refusal = await promoRefusal(user.id, code, item);
+      if (refusal) throw new UserError(refusal);
+    }
+    return Response.json({ url: await createCheckout(user, item, lang, Boolean(code)) });
   });
 }

@@ -135,6 +135,33 @@ export const PLANS: Record<PlanId, Plan> = {
 export const PAID_PLANS = [PLANS.trader, PLANS.advanced, PLANS.pro];
 
 /**
+ * The promotional code of the moment: a share off the first months of a monthly subscription, for a
+ * first subscription only, until `endsAt` (Paris time). The yearly billing keeps its two free months:
+ * half off a whole year would cost more than it brings on the heavy users.
+ * To end it early or start the next one, change these values: Stripe's coupon is made from them.
+ */
+export const PROMO = {
+  code: "NOEL",
+  percentOff: 50,
+  months: 3,
+  /** The first moment the code no longer works: 5 January 2027 at midnight, Paris. */
+  endsAt: "2027-01-05T00:00:00+01:00",
+} as const;
+
+/** Whether the code still works at `now`. */
+export const promoActive = (now = Date.now()) => now < Date.parse(PROMO.endsAt);
+
+/** Whether `typed` is the code of the moment: any case, accents and spaces around ignored ("Noël" works). */
+export const isPromoCode = (typed: string | null | undefined) =>
+  (typed ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase() === PROMO.code;
+
+/** The monthly price with the code, rounded to the cent. */
+export const promoPrice = (p: Plan) => Math.round(p.monthly * (100 - PROMO.percentOff)) / 100;
+
+/** The last day the code works, for the messages: "4 janvier". */
+export const promoLastDay = () => new Date(Date.parse(PROMO.endsAt) - 1);
+
+/**
  * The offer priced on request. Not a plan: it has no quota of its own, the
  * accounts it covers stay on the plans above.
  */

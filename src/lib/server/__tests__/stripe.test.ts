@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("../db", () => ({ query: vi.fn(async () => []), queryOne: vi.fn(async () => null), transaction: vi.fn() }));
 
-const { amountOf, billingOpenFor, formEncode, liveMode, lookupKey, planOfPrice, stripeEnabled, verifySignature } = await import("../stripe");
+const { amountOf, billingOpenFor, couponId, formEncode, liveMode, lookupKey, planOfPrice, promoRefusal, stripeEnabled, verifySignature } = await import("../stripe");
+const db = await import("../db");
 
 const env = { ...process.env };
 afterEach(() => {
@@ -86,5 +87,32 @@ describe("who can pay", () => {
     process.env.STRIPE_SECRET_KEY = "sk_live_abc";
     expect(liveMode()).toBe(true);
     expect(billingOpenFor(someone)).toBe(true);
+  });
+});
+
+describe("promotional code", () => {
+  const monthly = { kind: "plan", plan: "trader", billing: "month" } as const;
+  const before = Date.parse("2026-12-24T12:00:00+01:00");
+
+  it("works for a first monthly subscription, in any case, until the end date", async () => {
+    expect(await promoRefusal("u1", "NOEL", monthly, before)).toBeNull();
+    expect(await promoRefusal("u1", " noel ", monthly, before)).toBeNull();
+    expect(await promoRefusal("u1", "NOEL", monthly, Date.parse("2027-01-04T23:59:00+01:00"))).toBeNull();
+  });
+
+  it("refuses another code, after the end date, a yearly subscription or a recharge", async () => {
+    expect(await promoRefusal("u1", "NOEL25", monthly, before)).toBe("Ce code n'existe pas.");
+    expect(await promoRefusal("u1", "NOEL", monthly, Date.parse("2027-01-05T00:00:00+01:00"))).toBe("Ce code n'est plus valable.");
+    expect(await promoRefusal("u1", "NOEL", { ...monthly, billing: "year" }, before)).toBe("Ce code ne vaut que pour un abonnement au mois.");
+    expect(await promoRefusal("u1", "NOEL", { kind: "pack", pack: "ai50" }, before)).toBe("Ce code ne vaut que pour un abonnement au mois.");
+  });
+
+  it("refuses an account that already had a subscription", async () => {
+    vi.mocked(db.queryOne).mockResolvedValueOnce({ "?column?": 1 });
+    expect(await promoRefusal("u1", "NOEL", monthly, before)).toBe("Ce code est réservé à un premier abonnement.");
+  });
+
+  it("names the coupon after its terms", () => {
+    expect(couponId()).toBe("bl_noel_50_3m");
   });
 });

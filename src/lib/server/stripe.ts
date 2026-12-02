@@ -1,6 +1,6 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { PACK_BY_ID, PLANS, type Billing, type PackId, type PlanId } from "@/lib/plans";
+import { PACK_BY_ID, PLANS, PROMO, isPromoCode, promoActive, type Billing, type PackId, type PlanId } from "@/lib/plans";
 import { query, queryOne } from "./db";
 import { isAdmin } from "./quotas";
 import type { SessionUser } from "./auth";
@@ -317,19 +317,69 @@ export function siteUrl() {
   return (process.env.SITE_URL || process.env.BETTER_AUTH_URL || "https://backtestlab.fr").replace(/\/$/, "");
 }
 
+/* ---------- Promotional code ---------- */
+
+/** Stripe's coupon for the code of the moment: its id carries its terms, so new terms make a new coupon. */
+export const couponId = () => `bl_${PROMO.code.toLowerCase()}_${PROMO.percentOff}_${PROMO.months}m`;
+
+/** Whether the account ever had a subscription in this mode, whatever became of it: the code is for a first one. */
+async function everSubscribed(userId: string) {
+  return Boolean(await queryOne("SELECT 1 FROM subscriptions WHERE user_id = $1 AND livemode = $2 LIMIT 1", [userId, liveMode()]));
+}
+
+/**
+ * Why `code` can't be used for `item` by this account, or null when it can. Checked by the server:
+ * the page only shows the lowered price.
+ */
+export async function promoRefusal(userId: string, code: string, item: Item, now = Date.now()): Promise<string | null> {
+  if (!isPromoCode(code)) return "Ce code n'existe pas.";
+  if (!promoActive(now)) return "Ce code n'est plus valable.";
+  if (item.kind !== "plan" || item.billing !== "month") return "Ce code ne vaut que pour un abonnement au mois.";
+  if (await everSubscribed(userId)) return "Ce code est réservé à un premier abonnement.";
+  return null;
+}
+
+/** The coupon, made on first use in whichever mode the key is: a share off the first months, usable until the end date. */
+async function ensureCoupon(): Promise<string> {
+  const id = couponId();
+  try {
+    await stripe("GET", `/coupons/${id}`);
+    return id;
+  } catch (e) {
+    if (!(e instanceof StripeError && e.status === 404)) throw e;
+  }
+  try {
+    await stripe("POST", "/coupons", {
+      id,
+      name: `${PROMO.code} −${PROMO.percentOff} % pendant ${PROMO.months} mois`,
+      percent_off: PROMO.percentOff,
+      duration: "repeating",
+      duration_in_months: PROMO.months,
+      redeem_by: Math.floor(Date.parse(PROMO.endsAt) / 1000),
+      metadata: { app: "backtestlab", code: PROMO.code },
+    });
+  } catch (e) {
+    // Two buyers at the same moment: the other request made it.
+    if (!(e instanceof StripeError && e.code === "resource_already_exists")) throw e;
+  }
+  return id;
+}
+
 /** A Stripe Checkout page for a subscription or a recharge; its address, to send the browser to. */
-export async function createCheckout(user: SessionUser, item: Item, lang: "fr" | "en"): Promise<string> {
+export async function createCheckout(user: SessionUser, item: Item, lang: "fr" | "en", promo = false): Promise<string> {
   const customer = await customerOf(user);
   const price = await priceFor(item);
   void makeAllPrices();
   const prefix = lang === "en" ? "/en" : "";
   const base = siteUrl();
-  const metadata = { user_id: user.id, item: itemLabel(item), terms: TERMS_VERSION };
+  const discount = promo ? await ensureCoupon() : null;
+  const metadata = { user_id: user.id, item: itemLabel(item), terms: TERMS_VERSION, ...(discount ? { promo: PROMO.code } : {}) };
   const session = await stripe<{ id: string; url: string }>("POST", "/checkout/sessions", {
     mode: item.kind === "plan" ? "subscription" : "payment",
     customer,
     client_reference_id: user.id,
     line_items: [{ price, quantity: 1 }],
+    ...(discount ? { discounts: [{ coupon: discount }] } : {}),
     locale: lang,
     metadata,
     ...(item.kind === "plan" ? { subscription_data: { metadata } } : { payment_intent_data: { metadata } }),

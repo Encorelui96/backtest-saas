@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Link, useT } from "@/lib/client/i18n";
 import { authClient } from "@/lib/client/auth-client";
 import { api } from "@/lib/client/api";
-import { ENTERPRISE, PACKS, PLANS, euros, historyMonths, quoteHref, type Billing, type PackId, type Plan, type PlanId } from "@/lib/plans";
+import { ENTERPRISE, PACKS, PLANS, PROMO, euros, historyMonths, isPromoCode, promoActive, promoLastDay, promoPrice, quoteHref, type Billing, type PackId, type Plan, type PlanId } from "@/lib/plans";
 import { EDITOR } from "@/lib/legal";
 import { PROP_FIRMS, PROP_FIRMS_CHECKED } from "@/lib/prop-firms";
 import { Alert } from "./ui";
@@ -103,6 +103,41 @@ function Consent({ checked, onChange }: { checked: boolean; onChange: (v: boolea
   );
 }
 
+/** The code of the moment: what it gives, until when, and the field to type it in. */
+function PromoBox({ code, onCode, billing }: { code: string; onCode: (v: string) => void; billing: Billing }) {
+  const tl = useT();
+  const ok = isPromoCode(code);
+  return (
+    <section className="flex flex-col gap-2 rounded-xl border border-accent bg-accent/10 p-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:p-4">
+      <p>
+        <span className="font-semibold">{tl("Noël : −{0} % pendant {1} mois avec le code {2}", [PROMO.percentOff, PROMO.months, PROMO.code])}</span>
+        <span className="text-muted">
+          {" · "}
+          {tl("sur un premier abonnement au mois, jusqu'au {0:date}", [promoLastDay().toISOString()])}</span>
+      </p>
+      <div className="flex flex-col gap-1 sm:items-end">
+        <label className="flex items-center gap-2">
+          <span className="text-xs text-muted">{tl("Code promo")}</span>
+          <input
+            id="promo-code"
+            value={code}
+            onChange={(e) => onCode(e.target.value)}
+            placeholder={PROMO.code}
+            autoCapitalize="characters"
+            autoComplete="off"
+            maxLength={40}
+            className="num w-28 rounded-md border border-line bg-bg px-2 py-1 uppercase"
+          />
+        </label>
+        {ok && (
+          <span className={`text-xs ${billing === "month" ? "text-up" : "text-muted"}`}>
+            {billing === "month" ? tl("Code appliqué ✓") : tl("Le code vaut pour l'abonnement au mois : passe sur « Au mois ».")}</span>
+        )}
+      </div>
+    </section>
+  );
+}
+
 /** Four offers, Trader highlighted, then the one on quote; paid offers record interest until online payment opens, then go to Stripe. */
 export function Pricing() {
   const tl = useT();
@@ -114,6 +149,9 @@ export function Pricing() {
   const [pay, setPay] = useState<BillingState>({ open: false, test: false, subscription: null });
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const promoOn = promoActive();
+  const promoApplies = promoOn && billing === "month" && isPromoCode(code);
   const range = challengeRange();
 
   useEffect(() => {
@@ -153,7 +191,7 @@ export function Pricing() {
       setBusy(null);
     }
   };
-  const buy = (plan: PlanId) => go(plan, "/api/billing/checkout", { plan, billing, consent: true });
+  const buy = (plan: PlanId) => go(plan, "/api/billing/checkout", { plan, billing, consent: true, ...(promoApplies ? { promo: code.trim() } : {}) });
   const buyPack = (pack: PackId) => go(`pack:${pack}`, "/api/billing/checkout", { pack, consent: true });
   const manage = () => go("portal", "/api/billing/portal", {});
   const sub = pay.subscription;
@@ -193,6 +231,7 @@ export function Pricing() {
         <Alert tone="info">
           {tl("Le paiement en ligne n'est pas encore ouvert. Clique sur « Je veux cette offre » : c'est ce qui décidera quand l'ouvrir, et tu ne paies rien aujourd'hui.")}</Alert>
       )}
+      {promoOn && !sub && <PromoBox code={code} onCode={setCode} billing={billing} />}
       {pay.open && !sub && <Consent checked={consent} onChange={setConsent} />}
       {error && <Alert tone="error">{error}</Alert>}
 
@@ -200,7 +239,8 @@ export function Pricing() {
         {ORDER.map((p, i) => {
           const featured = p.id === "trader";
           const prev = i > 0 ? ORDER[i - 1] : null;
-          const price = billing === "year" ? p.yearly / 12 : p.monthly;
+          const discounted = promoApplies && p.monthly > 0;
+          const price = billing === "year" ? p.yearly / 12 : discounted ? promoPrice(p) : p.monthly;
           return (
             <section
               key={p.id}
@@ -210,11 +250,17 @@ export function Pricing() {
               <h2 className="text-lg font-semibold">{tl(p.label)}</h2>
               <p className="mt-1 min-h-10 text-sm text-muted">{tl(p.pitch)}</p>
               <div className="mt-3 flex items-baseline gap-1.5">
-                {billing === "year" && p.monthly > 0 && <s className="num text-base text-muted">{euros(p.monthly)}</s>}
+                {(billing === "year" || discounted) && p.monthly > 0 && <s className="num text-base text-muted">{euros(p.monthly)}</s>}
                 <span className="num text-3xl font-semibold">{euros(price)}</span>
                 <span className="text-sm text-muted">{tl("/ mois")}</span>
               </div>
-              <p className="min-h-5 text-xs text-muted">{p.monthly === 0 ? tl("Gratuit, sans carte bancaire") : billing === "year" ? tl("{0} par an, 2 mois offerts", [euros(p.yearly)]) : tl("sans engagement")}</p>
+              <p className="min-h-5 text-xs text-muted">{p.monthly === 0
+                  ? tl("Gratuit, sans carte bancaire")
+                  : billing === "year"
+                    ? tl("{0} par an, 2 mois offerts", [euros(p.yearly)])
+                    : discounted
+                      ? tl("les {0} premiers mois, puis {1} par mois, sans engagement", [PROMO.months, euros(p.monthly)])
+                      : tl("sans engagement")}</p>
               {prev && <p className="mt-4 text-xs font-semibold text-muted">{tl("Tout {0}, plus :", [tl(prev.label)])}</p>}
               <ul className={`${prev ? "mt-2" : "mt-4"} flex flex-1 flex-col gap-2 text-sm`}>
                 {highlights(p, prev).map((f) => (
