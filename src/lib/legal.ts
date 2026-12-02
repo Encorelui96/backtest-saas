@@ -31,8 +31,14 @@ export const SALES = {
   vat: "TVA non applicable, article 293 B du CGI",
   /** The same line on the English pages. */
   vatEn: "VAT not applicable, article 293 B of the French tax code (CGI)",
-  /** The consumer mediator every seller to consumers must name (Code de la consommation, art. L612-1 and L616-1). */
-  mediator: { name: "", site: "" },
+  /**
+   * The consumer mediator every seller to consumers must name (Code de la consommation, art. L612-1 and L616-1):
+   * CM2C, listed by the CECMC under « Vente en ligne, vente à distance », joined on 2 December 2026 for 3 years.
+   */
+  mediator: {
+    name: "CM2C, Centre de Médiation de la Consommation des Conciliateurs de justice, 49 rue de Ponthieu, 75008 Paris",
+    site: "https://www.cm2c.net",
+  },
 };
 
 export const HOST = {

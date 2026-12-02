@@ -25,6 +25,12 @@ describe("VAT", () => {
     expect(SALES.vat).toBe("TVA non applicable, article 293 B du CGI");
     expect(formEncode({ invoice_settings: { footer: SALES.vat } })).toBe("invoice_settings%5Bfooter%5D=TVA%20non%20applicable%2C%20article%20293%20B%20du%20CGI");
   });
+
+  it("names the consumer mediator in the terms of sale", async () => {
+    const { SALES } = await import("@/lib/legal");
+    expect(SALES.mediator.name).toContain("CM2C");
+    expect(SALES.mediator.site).toBe("https://www.cm2c.net");
+  });
 });
 
 describe("verifySignature", () => {
