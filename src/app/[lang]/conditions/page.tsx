@@ -109,7 +109,7 @@ function French() {
         </p>
         <p>
           <strong>Paiement.</strong> Par carte bancaire, sur la page sécurisée de Stripe : Backtest Lab ne voit ni ne garde les numéros de carte. Un reçu arrive par
-          e-mail ; les factures sont dans <Link href="/compte">Mon compte</Link>, « Gérer mon abonnement ».
+          e-mail ; les factures sont dans <Link href="/compte">Mon compte</Link>, « Gérer mon abonnement », « Carte bancaire et factures ».
         </p>
         <p>
           <strong>Abonnements (Trader, Avancé, Pro).</strong> Au mois ou à l&apos;année, payés d&apos;avance, ouverts dès le paiement confirmé. L&apos;abonnement se
@@ -117,10 +117,12 @@ function French() {
           concerné, pour que tu puisses résilier avant.
         </p>
         <p>
-          <strong>Changer d&apos;offre ou résilier.</strong> À tout moment, en quelques clics, dans <Link href="/compte">Mon compte</Link>, « Gérer mon abonnement ». La
-          résiliation prend effet à la fin de la période déjà payée : l&apos;offre reste ouverte jusque-là, puis le compte repasse en Découverte sans perdre ses données.
-          La période commencée n&apos;est pas remboursée, sauf rétractation (ci-dessous). Un changement d&apos;offre en cours de période est calculé au prorata. Supprimer
-          ton compte arrête l&apos;abonnement immédiatement, sans remboursement de la période en cours.
+          <strong>Changer d&apos;offre ou résilier.</strong> À tout moment, dans <Link href="/compte">Mon compte</Link>, « Gérer mon abonnement ». Une offre
+          supérieure, ou le passage à l&apos;année, s&apos;applique tout de suite : la différence pour les jours qui restent est payée le jour même, au prorata. Une offre
+          inférieure, ou le passage au mois, commence à la fin de la période déjà payée. Pour résilier : « Résilier votre abonnement », puis « Confirmer la résiliation » ;
+          un e-mail confirme la demande et la date de fin. La résiliation prend effet à la fin de la période déjà payée : l&apos;offre reste ouverte jusque-là, puis le
+          compte repasse en Découverte sans perdre ses données. La période commencée n&apos;est pas remboursée, sauf rétractation (ci-dessous). Supprimer ton compte
+          arrête l&apos;abonnement immédiatement, sans remboursement de la période en cours.
         </p>
         <p>
           <strong>Recharges.</strong> Des crédits de backtests ou de traductions par l&apos;IA, payés une fois et ajoutés au compte dès le paiement. Ils n&apos;expirent pas,
@@ -264,7 +266,7 @@ function English() {
         </p>
         <p>
           <strong>Payment.</strong> By card, on Stripe&apos;s secure page: Backtest Lab neither sees nor keeps card numbers. A receipt arrives by email; invoices are in{" "}
-          <Link href="/compte">My account</Link>, “Manage my subscription”.
+          <Link href="/compte">My account</Link>, “Manage my subscription”, “Card and invoices”.
         </p>
         <p>
           <strong>Subscriptions (Trader, Advanced, Pro).</strong> Monthly or yearly, paid in advance, open as soon as the payment is confirmed. The subscription renews
@@ -272,10 +274,12 @@ function English() {
           first.
         </p>
         <p>
-          <strong>Changing plan or cancelling.</strong> At any time, in a few clicks, in <Link href="/compte">My account</Link>, “Manage my subscription”. Cancellation
-          takes effect at the end of the period already paid: the plan stays open until then, then the account returns to Starter without losing its data. The period
-          started isn&apos;t refunded, except on withdrawal (below). A change of plan during a period is prorated. Deleting your account stops the subscription at once,
-          without a refund of the current period.
+          <strong>Changing plan or cancelling.</strong> At any time, in <Link href="/compte">My account</Link>, “Manage my subscription”. A higher plan, or moving
+          to yearly billing, applies at once: the difference for the days left is paid the same day, prorated. A lower plan, or moving to monthly billing, starts at the
+          end of the period already paid. To cancel: “Cancel your subscription”, then “Confirm the cancellation”; an email confirms the request and the end date.
+          Cancellation takes effect at the end of the period already paid: the plan stays open until then, then the account returns to Starter without losing its
+          data. The period started isn&apos;t refunded, except on withdrawal (below). Deleting your account stops the subscription at once, without a refund of the
+          current period.
         </p>
         <p>
           <strong>Recharges.</strong> Backtest or AI translation credits, paid once and added to the account as soon as the payment goes through. They don&apos;t expire,

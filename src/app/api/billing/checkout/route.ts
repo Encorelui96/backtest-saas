@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { localePath } from "@/lib/i18n";
 import { PACK_IDS } from "@/lib/plans";
 import { planOf } from "@/lib/server/quotas";
 import { requireUser } from "@/lib/server/auth";
@@ -6,7 +7,7 @@ import { handle } from "@/lib/server/http";
 import { langOf, requestInApp } from "@/lib/server/lang";
 import { UserError } from "@/lib/server/errors";
 import { limitPerMinute } from "@/lib/server/rate-limit";
-import { billingOpenFor, createCheckout, createPortal, promoRefusal, subscriptionOf, type Item } from "@/lib/server/stripe";
+import { billingOpenFor, createCheckout, promoRefusal, subscriptionOf, type Item } from "@/lib/server/stripe";
 
 const Body = z.intersection(
   // The buyer ticked the terms of sale and asked for immediate access: the page refuses to pay otherwise.
@@ -20,7 +21,7 @@ const Body = z.intersection(
 
 /**
  * Opens Stripe's payment page for an offer or a recharge and answers its address. An account that already
- * subscribes is sent to the subscription page instead, where the offer is changed without paying twice.
+ * subscribes is sent to the site's subscription page instead (/compte/abonnement), where the offer is changed.
  */
 export async function POST(req: Request) {
   return handle(async () => {
@@ -34,9 +35,9 @@ export async function POST(req: Request) {
     const item: Item = "pack" in body ? { kind: "pack", pack: body.pack } : { kind: "plan", plan: body.plan, billing: body.billing };
     // Recharges top up a subscription: the free offer is pointed to the Trader offer instead.
     if (item.kind === "pack" && (await planOf(user)).id === "free") throw new UserError("Les recharges sont réservées aux abonnés : choisis d'abord une offre.");
+    // Already subscribed: the offer is changed on the site's subscription page, without paying twice.
     if (item.kind === "plan" && (await subscriptionOf(user.id))) {
-      const url = await createPortal(user, lang);
-      if (url) return Response.json({ url, portal: true });
+      return Response.json({ url: localePath(lang, `/compte/abonnement?offre=${item.plan}&periode=${item.billing}`), subscription: true });
     }
     const code = body.promo?.trim();
     if (code) {

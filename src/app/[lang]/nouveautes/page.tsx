@@ -13,6 +13,10 @@ const CHANGES: { month: string; items: { title: string; text: string }[] }[] = [
     month: "Décembre 2026",
     items: [
       {
+        title: "Ton abonnement dans Backtest Lab",
+        text: "Mon compte, « Gérer mon abonnement » : change d'offre, ta carte et tes factures, ou résilie, sans quitter le site. Une offre supérieure s'applique tout de suite, une offre inférieure à la fin de la période déjà payée.",
+      },
+      {
         title: "Tarifs et réseaux dans Mon compte",
         text: "Mon compte a un bouton vers la page Tarifs, et nos réseaux (X, Instagram, TikTok et maintenant YouTube), chacun à ses couleurs.",
       },

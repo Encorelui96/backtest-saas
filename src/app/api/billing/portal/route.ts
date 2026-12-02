@@ -5,7 +5,7 @@ import { UserError } from "@/lib/server/errors";
 import { limitPerMinute } from "@/lib/server/rate-limit";
 import { createPortal, stripeEnabled } from "@/lib/server/stripe";
 
-/** Stripe's page to change offer, update the card, download the invoices or cancel, in a few clicks. */
+/** Stripe's page for the card and the invoices; the offer is changed or cancelled on the site's subscription page. */
 export async function POST(req: Request) {
   return handle(async () => {
     const user = await requireUser(req.headers);
