@@ -262,7 +262,7 @@ function English() {
           backtestlab.fr; you accept them by ticking the box before paying. Nothing is sold in the mobile app.
         </p>
         <p>
-          <strong>Prices.</strong> In euros, those of the <Link href="/tarifs">Pricing</Link> page at the time of purchase. <Fill value={SALES.vat} lang="en" />.
+          <strong>Prices.</strong> In euros, those of the <Link href="/tarifs">Pricing</Link> page at the time of purchase. <Fill value={SALES.vatEn} lang="en" />.
         </p>
         <p>
           <strong>Payment.</strong> By card, on Stripe&apos;s secure page: Backtest Lab neither sees nor keeps card numbers. A receipt arrives by email; invoices are in{" "}

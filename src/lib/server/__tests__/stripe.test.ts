@@ -19,6 +19,14 @@ describe("formEncode", () => {
   });
 });
 
+describe("VAT", () => {
+  it("prints the franchise line at the foot of the invoices", async () => {
+    const { SALES } = await import("@/lib/legal");
+    expect(SALES.vat).toBe("TVA non applicable, article 293 B du CGI");
+    expect(formEncode({ invoice_settings: { footer: SALES.vat } })).toBe("invoice_settings%5Bfooter%5D=TVA%20non%20applicable%2C%20article%20293%20B%20du%20CGI");
+  });
+});
+
 describe("verifySignature", () => {
   const secret = "whsec_test";
   const body = '{"id":"evt_1"}';
