@@ -5,7 +5,7 @@ import { pageLang } from "@/lib/i18n/page";
 import { LevelToggle } from "@/components/learn";
 import { LearnSearch, type LearnItem } from "@/components/learn-search";
 import { FAQ_CONTENT } from "@/lib/learn/faq";
-import { LEARN_VIDEOS } from "@/lib/learn/videos";
+import { LEARN_VIDEOS, thumbnailOf } from "@/lib/learn/videos";
 import { Card } from "@/components/ui";
 
 export async function generateMetadata({ params }: PageProps<"/[lang]/apprendre">): Promise<Metadata> {
@@ -128,26 +128,34 @@ export default async function LearnPage({ params }: PageProps<"/[lang]/apprendre
                 {e.example && <dd className="mt-1 text-xs text-accent/90">{t("Exemple : {0}", [e.example])}</dd>}
                 {LEARN_VIDEOS[e.id]?.map((v, i) =>
                   v.url ? (
-                    <dd key={v.url} className="mt-2">
+                    <dd key={v.url} className="mt-2 max-w-sm">
                       <a
                         href={v.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center gap-3 rounded-md border border-line bg-panel-2/60 px-3 py-2 hover:border-accent"
+                        className="group block overflow-hidden rounded-md border border-line bg-panel-2/60 hover:border-accent"
                       >
-                        <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#ff0000] text-xs text-white">▶</span>
-                        <span className="min-w-0">
-                          <span className="block text-[11px] text-muted">{t("Vidéo sur YouTube")}</span>
+                        <span className="relative block aspect-video bg-panel-2">
+                          {/* eslint-disable-next-line @next/next/no-img-element -- a small file of the site itself: next/image would add nothing */}
+                          <img src={thumbnailOf(v.url)} alt="" width={640} height={360} loading="lazy" className="h-full w-full object-cover" />
+                          <span aria-hidden className="absolute inset-0 flex items-center justify-center">
+                            <span className="flex h-10 w-14 items-center justify-center rounded-xl bg-[#ff0000] text-white shadow-lg group-hover:brightness-110">▶</span>
+                          </span>
+                        </span>
+                        <span className="block px-3 py-2">
                           <span className="block text-sm font-medium">{v.title}</span>
+                          <span className="mt-0.5 block text-xs text-accent">{t("Voir la vidéo sur YouTube →")}</span>
                         </span>
                       </a>
                     </dd>
                   ) : (
-                    <dd key={`soon-${i}`} className="mt-2 flex items-center gap-3 rounded-md border border-dashed border-line px-3 py-2">
-                      <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line text-xs text-muted">▶</span>
-                      <span className="min-w-0">
+                    <dd key={`soon-${i}`} className="mt-2 max-w-sm overflow-hidden rounded-md border border-dashed border-line">
+                      <span className="flex aspect-video items-center justify-center bg-panel-2/40">
+                        <span aria-hidden className="flex h-10 w-14 items-center justify-center rounded-xl border border-line text-muted">▶</span>
+                      </span>
+                      <span className="block px-3 py-2">
                         <span className="block text-sm font-medium">{t("Vidéo bientôt")}</span>
-                        <span className="block text-[11px] text-muted">{t("On teste cet indicateur sur des années de cours, frais compris.")}</span>
+                        <span className="mt-0.5 block text-xs text-muted">{t("On teste cet indicateur sur des années de cours, frais compris.")}</span>
                       </span>
                     </dd>
                   ),

@@ -18,7 +18,7 @@ const CHANGES: { month: string; items: { title: string; text: string }[] }[] = [
       },
       {
         title: "Nos vidéos dans Apprendre",
-        text: "Sous chaque indicateur testé en vidéo longue, une case ouvre la vidéo sur YouTube. Première : la règle RSI 30/70 sur 4 marchés ; les suivantes arrivent.",
+        text: "Sous chaque indicateur testé en vidéo longue, une case montre sa miniature et l'ouvre sur YouTube. Première : la règle RSI 30/70 sur 4 marchés ; les suivantes arrivent.",
       },
     ],
   },
