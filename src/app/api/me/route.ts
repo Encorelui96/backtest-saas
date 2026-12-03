@@ -13,7 +13,7 @@ export async function GET(req: Request) {
       ? await Promise.all([
           query<{ n: string }>("SELECT count(*) AS n FROM feedback WHERE user_id = $1 AND kind = 'pmf'", [user.id]),
           query<{ plan: string }>("SELECT plan FROM plan_interest WHERE user_id = $1", [user.id]),
-          query<{ test_emails: boolean }>("SELECT test_emails FROM user_settings WHERE user_id = $1", [user.id]),
+          query<{ test_emails: boolean; journal_emails: boolean }>("SELECT test_emails, journal_emails FROM user_settings WHERE user_id = $1", [user.id]),
         ])
       : [[], [], []];
     return Response.json({
@@ -25,6 +25,7 @@ export async function GET(req: Request) {
       surveyAnswered: Number(surveyed[0]?.n ?? 0) > 0,
       interests: interests.map((i) => i.plan),
       testEmails: settings[0]?.test_emails ?? true,
+      journalEmails: settings[0]?.journal_emails ?? true,
       googleEnabled,
       emailLinksEnabled,
       // Online payment: whether this account can pay, in test mode (administrators only), and its subscription.

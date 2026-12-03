@@ -13,6 +13,10 @@ const CHANGES: { month: string; items: { title: string; text: string }[] }[] = [
     month: "Décembre 2026",
     items: [
       {
+        title: "Journal : ta revue de la semaine",
+        text: "Le week-end et le lundi, le journal affiche la revue de ta semaine : trades clôturés, résultat en R, gagnants, part dans le plan et ton erreur la plus coûteuse. Tu choisis un seul point à travailler, qui reste en haut du journal toute la semaine. Le lundi à 7 h, le même bilan arrive par e-mail avec tes trades encore ouverts ; désactivable dans Mon compte.",
+      },
+      {
         title: "Journal : ton challenge prop firm suivi en direct",
         text: "Un compte de type challenge prend les règles de ta prop firm (objectif, perte max du jour et totale, fixe ou suiveuse, jours minimum, remise à zéro), préremplies pour les challenges connus. En haut du journal : la marge du jour et la marge totale en devise et en R, la progression vers l'objectif et les jours comptés, avec une alerte à 50 % puis 80 % de la perte max du jour. Un trade ouvert après la limite est signalé hors plan.",
       },

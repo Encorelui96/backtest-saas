@@ -3,6 +3,7 @@ import { UserError, computeBacktest, saveBacktest } from "../lib/server/backtest
 import { notifyFailed, notifyFinished } from "../lib/server/backtest-notice";
 import { pool } from "../lib/server/db";
 import { housekeepingTick } from "../lib/server/housekeeping";
+import { journalRemindersTick } from "../lib/server/journal-reminders";
 import { alertAdmins, watchMemory } from "../lib/server/admin-alert";
 import { startTelegram } from "./telegram";
 
@@ -42,6 +43,8 @@ async function loop() {
     if (!job) {
       // Idle: the daily purge of old reports and jobs runs here, never while a test waits.
       await housekeepingTick();
+      // The journal's Monday e-mail leaves from the alerts worker; a single worker ("all") sends it here.
+      if (role === "all") await journalRemindersTick();
       await new Promise((r) => setTimeout(r, IDLE_MS));
       continue;
     }
@@ -87,5 +90,8 @@ Promise.all([computeDone, telegramDone]).finally(() => pool().end());
 /** An "alerts" process has no queue to read: it waits for the stop signal. */
 async function idle() {
   console.log("[worker] rôle alertes : pas de calcul ici");
-  while (!stopping) await new Promise((r) => setTimeout(r, IDLE_MS));
+  while (!stopping) {
+    await journalRemindersTick();
+    await new Promise((r) => setTimeout(r, IDLE_MS));
+  }
 }

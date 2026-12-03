@@ -18,6 +18,7 @@ interface Me {
   isAdmin: boolean;
   twoFactor: boolean;
   testEmails: boolean;
+  journalEmails: boolean;
   usage: {
     plan: { id: string; label: string; backtestsPerMonth: number; aiPerMonth: number; minInterval: string; historyDays: number | null; alerts: number };
     backtests: number;
@@ -180,7 +181,7 @@ export function Account() {
       )}
       <NotificationsCard />
       <AlertsPanel />
-      <EmailsCard enabled={me.testEmails} />
+      <EmailsCard enabled={me.testEmails} journal={me.journalEmails} />
       <PasswordCard hasPassword={me.hasPassword} onSet={() => setMe({ ...me, hasPassword: true })} />
       <TwoFactorCard enabled={me.twoFactor} hasPassword={me.hasPassword} isAdmin={me.isAdmin} onChange={(twoFactor) => setMe({ ...me, twoFactor })} />
       <DataCard hasPassword={me.hasPassword} />
@@ -197,10 +198,11 @@ export function Account() {
   );
 }
 
-/** The e-mail at the end of a long test. Its "Désactiver" link opens this card, which loads after the page. */
-function EmailsCard({ enabled }: { enabled: boolean }) {
+/** The e-mails: the end of a long test, and the journal's Monday review. Their "Désactiver" link opens this card, which loads after the page. */
+function EmailsCard({ enabled, journal }: { enabled: boolean; journal: boolean }) {
   const tl = useT();
   const [on, setOn] = useState(enabled);
+  const [weekly, setWeekly] = useState(journal);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -209,12 +211,12 @@ function EmailsCard({ enabled }: { enabled: boolean }) {
     if (window.location.hash === "#emails") card.current?.scrollIntoView();
   }, []);
 
-  const toggle = async (next: boolean) => {
+  const toggle = async (next: boolean, which: "test" | "journal" = "test") => {
     setBusy(true);
     setError(null);
     try {
-      await api("/api/me/test-emails", { json: { enabled: next } });
-      setOn(next);
+      await api(which === "test" ? "/api/me/test-emails" : "/api/me/journal-emails", { json: { enabled: next } });
+      (which === "test" ? setOn : setWeekly)(next);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -228,6 +230,10 @@ function EmailsCard({ enabled }: { enabled: boolean }) {
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={on} disabled={busy} onChange={(e) => toggle(e.target.checked)} className="h-auto w-auto" />
           {tl("Me prévenir quand un test de plus de 2 minutes se termine ou échoue")}
+        </label>
+        <label className="mt-2 flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={weekly} disabled={busy} onChange={(e) => toggle(e.target.checked, "journal")} className="h-auto w-auto" />
+          {tl("M'envoyer le bilan de ma semaine de trading le lundi matin (journal)")}
         </label>
         {error && (
           <div className="mt-2">

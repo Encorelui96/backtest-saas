@@ -16,6 +16,7 @@ import { JournalCalendar } from "./journal-calendar";
 import { JournalDashboard } from "./journal-dashboard";
 import { JournalNotes } from "./journal-notes";
 import { ChallengePanels } from "./journal-challenge";
+import { WeekReviewPanel } from "./journal-review";
 import { TradeForm, type TradeFormMode } from "./journal-trade-form";
 import { JOURNAL_CHANGED, type JournalData } from "./journal-shared";
 import { NO_FILTER, type TradeFilter } from "@/lib/journal-stats";
@@ -305,6 +306,7 @@ export function Journal() {
       open={data.trades.filter((t) => !t.close).length}
     >
       {error && <Alert tone="error">{error}</Alert>}
+      {(section === "trades" || section === "dashboard") && <WeekReviewPanel data={data} now={Math.max(openedAt, loadedAt)} onChanged={load} />}
       {(section === "trades" || section === "calendar" || section === "dashboard") && <ChallengePanels data={data} accountId={filter.accountId} now={Math.max(openedAt, loadedAt)} />}
 
       {section === "trades" && (
