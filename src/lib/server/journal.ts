@@ -388,10 +388,10 @@ export async function createAccount(user: SessionUser, input: AccountInput): Pro
           })
         : new QuotaError("Tu as atteint {0} comptes dans le journal : archive ou supprime un compte pour en ajouter un.", [plan.journalAccounts]);
     }
-    const n = ACCOUNT_COLUMNS.length;
+    const cols = ACCOUNT_COLUMNS.length;
     const [r] = await run<Record<string, unknown>>(
       `INSERT INTO journal_accounts (id, user_id, ${ACCOUNT_COLUMNS.join(", ")}, challenge)
-       VALUES ($1, $2, ${ACCOUNT_COLUMNS.map((_, i) => `$${i + 3}`).join(", ")}, $${n + 3}::jsonb) RETURNING *`,
+       VALUES ($1, $2, ${ACCOUNT_COLUMNS.map((_, i) => `$${i + 3}`).join(", ")}, $${cols + 3}::jsonb) RETURNING *`,
       [newId(), user.id, ...accountValues(input), challengeValue(input)],
     );
     return account(r as unknown as AccountRow);
