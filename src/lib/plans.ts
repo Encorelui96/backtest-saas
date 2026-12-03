@@ -45,6 +45,8 @@ export interface Plan {
   journalCaptures: number | null;
   /** Chart images kept with the journal's trades and notes, in all. */
   journalImages: number;
+  /** Parameter optimization checked by walk-forward, from a backtest's Robustness tab. Each run counts as one backtest. */
+  walkForward: boolean;
 }
 
 export const PLANS: Record<PlanId, Plan> = {
@@ -67,6 +69,7 @@ export const PLANS: Record<PlanId, Plan> = {
     journalDashboard: false,
     journalCaptures: 5,
     journalImages: 20,
+    walkForward: false,
   },
   trader: {
     id: "trader",
@@ -87,6 +90,7 @@ export const PLANS: Record<PlanId, Plan> = {
     journalDashboard: true,
     journalCaptures: 150,
     journalImages: 750,
+    walkForward: false,
   },
   advanced: {
     id: "advanced",
@@ -107,6 +111,7 @@ export const PLANS: Record<PlanId, Plan> = {
     journalDashboard: true,
     journalCaptures: 400,
     journalImages: 2000,
+    walkForward: false,
   },
   pro: {
     id: "pro",
@@ -129,6 +134,7 @@ export const PLANS: Record<PlanId, Plan> = {
     // A ceiling all the same: each reading is a paid AI call.
     journalCaptures: 1000,
     journalImages: 5000,
+    walkForward: true,
   },
 };
 

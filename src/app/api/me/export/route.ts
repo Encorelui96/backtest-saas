@@ -8,7 +8,7 @@ export async function GET(req: Request) {
   await connection();
   return handle(async () => {
     const user = await requireUser(req.headers);
-    const [account, plan, strategies, backtests, usage, sessions, feedback, interest, marketRequests, settings, telegram, alerts, credits, journalAccounts, journalSetups, journalTrades, journalNotes, journalImages, pushDevices, subscriptions, consents, cancellations, retention] =
+    const [account, plan, strategies, backtests, usage, sessions, feedback, interest, marketRequests, settings, telegram, alerts, credits, journalAccounts, journalSetups, journalTrades, journalNotes, journalImages, pushDevices, subscriptions, consents, cancellations, retention, walkForwards] =
       await Promise.all([
         query(`SELECT email, name, "createdAt" AS created_at FROM "user" WHERE id = $1`, [user.id]),
         query("SELECT plan, updated_at FROM plans WHERE user_id = $1", [user.id]),
@@ -47,6 +47,7 @@ export async function GET(req: Request) {
         query("SELECT item, terms_version, accepted_at FROM billing_consents WHERE user_id = $1 ORDER BY accepted_at", [user.id]),
         query("SELECT plan, billing, ends_at, reasons, comment, livemode, created_at FROM cancellations WHERE user_id = $1 ORDER BY created_at", [user.id]),
         query("SELECT livemode, accepted_at FROM retention_offers WHERE user_id = $1", [user.id]),
+        query("SELECT backtest_id, settings, result, created_at FROM walk_forwards WHERE user_id = $1 ORDER BY created_at", [user.id]),
       ]);
     const data = {
       exportedAt: new Date().toISOString(),
@@ -54,6 +55,7 @@ export async function GET(req: Request) {
       plan: plan[0] ?? { plan: "free" },
       strategies,
       backtests,
+      walkForwards,
       usage,
       sessions,
       feedback,

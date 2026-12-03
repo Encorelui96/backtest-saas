@@ -86,7 +86,7 @@ export async function usageOf(user: SessionUser, run: Runner = query): Promise<U
   const since = monthStart();
   const [row] = await run<{ backtests: string; ai: string; active: string; credit_ai: string; credit_backtest: string; credit_capture: string }>(
     `SELECT
-       (SELECT count(*) FROM jobs WHERE user_id = $1 AND kind = 'backtest' AND created_at >= $2 AND status <> 'failed') AS backtests,
+       (SELECT count(*) FROM jobs WHERE user_id = $1 AND kind IN ('backtest', 'walkforward') AND created_at >= $2 AND status <> 'failed') AS backtests,
        (SELECT count(*) FROM usage_events WHERE user_id = $1 AND kind = 'ai' AND created_at >= $2) AS ai,
        (SELECT count(*) FROM jobs WHERE user_id = $1 AND status IN ('queued', 'running')) AS active,
        (SELECT coalesce(sum(delta), 0) FROM credit_ledger WHERE user_id = $1 AND kind = 'ai') AS credit_ai,

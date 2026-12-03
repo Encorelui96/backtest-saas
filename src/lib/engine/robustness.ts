@@ -123,7 +123,7 @@ export function inOutSample(trades: Trade[], from: number, to: number, share = 0
   return [part("Période d'étude (70 %)", from, cut), part("Période de validation (30 %)", cut, to + 1)];
 }
 
-interface Knob {
+export interface Knob {
   label: string;
   base: number;
   integer: boolean;
@@ -303,7 +303,7 @@ export async function sensitivity(
   return { rows, profitableShare: total ? (profitable / total) * 100 : 0 };
 }
 
-function roundKnob(v: number, integer: boolean) {
+export function roundKnob(v: number, integer: boolean) {
   if (integer) return Math.max(1, Math.round(v));
   const mag = Math.abs(v) >= 10 ? 1 : Math.abs(v) >= 1 ? 10 : 100;
   return Math.round(v * mag) / mag;
