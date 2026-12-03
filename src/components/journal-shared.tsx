@@ -3,6 +3,7 @@
 import { useT } from "@/lib/client/i18n";
 import { formatLocale } from "@/lib/client/format";
 import { closedResult, type JournalAccount, type JournalNote, type JournalSetup, type JournalTrade, type OtherTrade, type Side } from "@/lib/journal";
+import type { ChallengeTrade } from "@/lib/journal-challenge";
 import type { PlanId } from "@/lib/plans";
 
 /** What GET /api/journal answers. */
@@ -98,6 +99,7 @@ export function accountBody(a: JournalAccount, patch: { archived?: boolean } = {
     sessionStart: a.sessionStart,
     sessionEnd: a.sessionEnd,
     timeZone: a.timeZone,
+    challenge: a.challenge,
     ...patch,
   };
 }
@@ -109,6 +111,13 @@ export function deviceTimeZone() {
   } catch {
     return "Europe/Paris";
   }
+}
+
+/** The account's trades with their result in its currency, as the challenge's figures need them. */
+export function challengeTrades(data: JournalData, accountId: string, except: string | null, currency: string): ChallengeTrade[] {
+  return data.trades
+    .filter((t) => t.accountId === accountId && t.id !== except)
+    .map((t) => ({ openedAt: t.openedAt, closedAt: t.close?.closedAt ?? null, amount: closedResult(t, currency)?.amount ?? null }));
 }
 
 /** The account's other trades as the plan's daily checks need them. */

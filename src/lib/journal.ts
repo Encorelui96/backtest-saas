@@ -7,6 +7,8 @@
  * different markets and accounts add up. Amounts in the account's currency come on top.
  */
 
+import type { ChallengeRules } from "./journal-challenge";
+
 export type Side = "long" | "short";
 export type Quality = "A" | "B" | "C";
 
@@ -289,6 +291,8 @@ export interface JournalAccount extends AccountPlan {
   capital: number;
   archived: boolean;
   createdAt: number;
+  /** A challenge account's rules (step 5); null for the other kinds or when not filled in. */
+  challenge: ChallengeRules | null;
 }
 
 export interface JournalSetup {
@@ -417,7 +421,7 @@ export interface AccountPlan {
 export const ALL_DAYS = 0b1111111;
 export const WEEK_DAYS = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"] as const;
 
-export const PLAN_CHECKS = ["no-setup", "no-stop", "risk", "day", "hours", "daily-loss", "max-trades"] as const;
+export const PLAN_CHECKS = ["no-setup", "no-stop", "risk", "day", "hours", "daily-loss", "max-trades", "challenge-limit"] as const;
 export type PlanCheck = (typeof PLAN_CHECKS)[number];
 export const PLAN_CHECK_LABELS: Record<PlanCheck, string> = {
   "no-setup": "Trade sans configuration du plan",
@@ -427,6 +431,7 @@ export const PLAN_CHECK_LABELS: Record<PlanCheck, string> = {
   hours: "En dehors des horaires du plan",
   "daily-loss": "Perte max du jour déjà atteinte",
   "max-trades": "Nombre max de trades du jour déjà atteint",
+  "challenge-limit": "Limite de perte du challenge déjà atteinte",
 };
 
 /** The trader's own answers to the three points the app can't check (see J4.1 in the book). */
@@ -557,7 +562,7 @@ export function suggestedErrors(checks: PlanCheck[], a: PlanAnswers): ErrorCode[
     s.add("E6");
   }
   if (checks.includes("day") || checks.includes("hours")) s.add("E7");
-  if (checks.includes("daily-loss")) s.add("E8");
+  if (checks.includes("daily-loss") || checks.includes("challenge-limit")) s.add("E8");
   return ERROR_CODES.filter((c) => s.has(c));
 }
 
