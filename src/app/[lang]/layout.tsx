@@ -8,7 +8,7 @@ import { NativeApp } from "@/components/native-app";
 import { APP_MODE_SCRIPT } from "@/lib/app-mode";
 import { SIGNED_IN_SCRIPT } from "@/lib/signed-in-hint";
 import { THEME_SCRIPT } from "@/lib/theme";
-import { SITE_NAME, SITE_URL, SOCIAL_LINKS } from "@/lib/site";
+import { IS_PREPROD, SITE_NAME, SITE_URL, SOCIAL_LINKS } from "@/lib/site";
 import { LANGS, hasLang, localePath, translator } from "@/lib/i18n";
 import { LangProvider } from "@/lib/client/i18n";
 import "../globals.css";
@@ -66,6 +66,11 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
       </head>
       <body className="min-h-full flex flex-col font-sans">
         <LangProvider lang={lang}>
+          {IS_PREPROD && (
+            <div className="bg-warn/20 px-3 py-1 text-center text-xs font-medium">
+              {t("Préproduction : site d'essai, avec sa propre base de données. Rien n'y est payant ni envoyé aux vrais utilisateurs.")}
+            </div>
+          )}
           <NativeApp />
           {/* "app-chrome": the site's bars and footer, which the trading journal hides (globals.css). */}
           <div className="app-chrome contents">

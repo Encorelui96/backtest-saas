@@ -1,0 +1,60 @@
+# Préproduction: a copy of the site to try a change before it reaches backtestlab.fr.
+# Its own database (empty at first), its own site at the address Render gives it, and one worker
+# for the backtests and the journal's e-mails. Deploys each push to the `preprod` branch, without
+# waiting for GitHub's checks (they only run on main and pull requests). About 20 $ a month.
+# Created from this file as a Render Blueprint, branch `preprod`.
+# Not here on purpose: Stripe (no payment on the trial site), Telegram (a bot token can only be
+# read by one process: the trial site would take the real bot's messages) and the phone push keys.
+# The data keys (TWELVEDATA_API_KEY, DATABENTO_API_KEY), ANTHROPIC_API_KEY, RESEND_API_KEY and
+# EMAIL_FROM can be added by hand in each service's Environment tab.
+services:
+  - type: web
+    name: backtest-lab-preprod
+    runtime: node
+    plan: 0.5c-512mb
+    region: frankfurt
+    branch: preprod
+    autoDeployTrigger: commit
+    buildCommand: npm ci && npm run build
+    preDeployCommand: npm run db:migrate
+    startCommand: npm start
+    healthCheckPath: /api/me
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: backtest-db-preprod
+          property: connectionString
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      # Keeps search engines out and shows the "Préproduction" banner.
+      - key: SITE_ENV
+        value: preprod
+
+  - type: worker
+    name: backtest-lab-preprod-worker
+    runtime: node
+    plan: 0.5c-512mb
+    region: frankfurt
+    branch: preprod
+    autoDeployTrigger: commit
+    buildCommand: npm ci
+    startCommand: npm run worker
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: backtest-db-preprod
+          property: connectionString
+      # Backtests, walk-forwards and the journal's Monday e-mail in one process (no Telegram here).
+      - key: WORKER_ROLE
+        value: all
+      - key: SITE_ENV
+        value: preprod
+
+databases:
+  - name: backtest-db-preprod
+    plan: 0.1c-256mb
+    region: frankfurt
+    databaseName: backtest
+    user: backtest
+    postgresMajorVersion: "16"
+    diskSizeGB: 1
