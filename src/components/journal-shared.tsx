@@ -14,6 +14,8 @@ export interface JournalData {
   notes: JournalNote[];
   /** What the plan allows: how many accounts, the full dashboard or only its basic figures, the AI readings this month and the images kept. */
   plan: { id: PlanId; label: string; accounts: number; dashboard: boolean; captures: CaptureQuota; images: { used: number; limit: number } };
+  /** The point to improve chosen in the weekly review, with the Monday of its week. */
+  focus: { text: string; week: string } | null;
 }
 
 /** Screenshots read this month; limit null: none. */
