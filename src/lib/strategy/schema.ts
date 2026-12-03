@@ -1,4 +1,8 @@
 import { z } from "zod";
+
+// In the browser the site's policy forbids eval (src/lib/csp.ts). Zod would try it once to speed up its
+// checks and then do without; saying so up front skips the try and the policy report it causes.
+if (typeof window !== "undefined") z.config({ jitless: true });
 import { INTERVALS } from "../types";
 
 /**
