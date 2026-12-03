@@ -206,6 +206,8 @@ interface SetupRow {
   strategy_id: string | null;
   archived: boolean;
   created_at: Date;
+  compare_backtest_id: string | null;
+  compared_at: Date | null;
 }
 
 const setup = (r: SetupRow): JournalSetup => ({
@@ -215,6 +217,8 @@ const setup = (r: SetupRow): JournalSetup => ({
   strategyId: r.strategy_id,
   archived: r.archived,
   createdAt: r.created_at.getTime(),
+  compareBacktestId: r.compare_backtest_id ?? null,
+  comparedAt: r.compared_at ? r.compared_at.getTime() : null,
 });
 
 interface TradeRow {
@@ -413,10 +417,31 @@ export async function createSetup(userId: string, input: SetupInput): Promise<Jo
 export async function updateSetup(userId: string, id: string, input: SetupInput): Promise<JournalSetup | null> {
   await checkStrategy(userId, input.strategyId);
   const r = await queryOne<SetupRow>(
-    `UPDATE journal_setups SET name = $3, description = $4, strategy_id = $5, archived = coalesce($6, archived)
+    // Another strategy makes the last comparison meaningless for this setup: it goes (the backtest stays in the list).
+    `UPDATE journal_setups SET name = $3, description = $4, strategy_id = $5, archived = coalesce($6, archived),
+       compare_backtest_id = CASE WHEN strategy_id IS DISTINCT FROM $5 THEN NULL ELSE compare_backtest_id END,
+       compared_at = CASE WHEN strategy_id IS DISTINCT FROM $5 THEN NULL ELSE compared_at END
      WHERE id = $1 AND user_id = $2 RETURNING *`,
     [id, userId, input.name, input.description, input.strategyId, input.archived ?? null],
   );
+  return r ? setup(r) : null;
+}
+
+/**
+ * Keeps the backtest of the setup's last comparison (step 4). The backtest must be the user's and come
+ * from the strategy the setup is tied to, so a setup never shows another strategy's results.
+ */
+export async function setComparison(userId: string, setupId: string, backtestId: string): Promise<JournalSetup | null> {
+  const s = await queryOne<{ strategy_id: string | null }>("SELECT strategy_id FROM journal_setups WHERE id = $1 AND user_id = $2", [setupId, userId]);
+  if (!s) return null;
+  if (!s.strategy_id) throw new UserError("Relie d'abord la configuration à une stratégie.");
+  const b = await queryOne("SELECT 1 FROM backtests WHERE id = $1 AND user_id = $2 AND strategy_id = $3", [backtestId, userId, s.strategy_id]);
+  if (!b) throw new UserError("Backtest introuvable");
+  const r = await queryOne<SetupRow>("UPDATE journal_setups SET compare_backtest_id = $3, compared_at = now() WHERE id = $1 AND user_id = $2 RETURNING *", [
+    setupId,
+    userId,
+    backtestId,
+  ]);
   return r ? setup(r) : null;
 }
 

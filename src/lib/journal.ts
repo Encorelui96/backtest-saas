@@ -298,6 +298,9 @@ export interface JournalSetup {
   strategyId: string | null;
   archived: boolean;
   createdAt: number;
+  /** The backtest of the last comparison to the strategy (step 4), while it exists. */
+  compareBacktestId: string | null;
+  comparedAt: number | null;
 }
 
 export interface TradeClose {
