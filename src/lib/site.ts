@@ -6,6 +6,9 @@ export const SITE_URL = (process.env.SITE_URL ?? process.env.RENDER_EXTERNAL_URL
 
 export const SITE_NAME = "Backtest Lab";
 
+/** The trial copy of the site (render.preprod.yaml): kept out of search engines, with a banner. */
+export const IS_PREPROD = process.env.SITE_ENV === "preprod";
+
 /** The product's accounts: in their own module, without the environment reads above, so client pages can use them. */
 export { SOCIAL_LINKS } from "./social";
 

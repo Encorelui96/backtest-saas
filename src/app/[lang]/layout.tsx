@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Nav, NavFallback } from "@/components/nav";
@@ -8,7 +9,7 @@ import { NativeApp } from "@/components/native-app";
 import { APP_MODE_SCRIPT } from "@/lib/app-mode";
 import { SIGNED_IN_SCRIPT } from "@/lib/signed-in-hint";
 import { THEME_SCRIPT } from "@/lib/theme";
-import { SITE_NAME, SITE_URL, SOCIAL_LINKS } from "@/lib/site";
+import { IS_PREPROD, SITE_NAME, SITE_URL, SOCIAL_LINKS } from "@/lib/site";
 import { LANGS, hasLang, localePath, translator } from "@/lib/i18n";
 import { LangProvider } from "@/lib/client/i18n";
 import "../globals.css";
@@ -58,14 +59,21 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   const { lang } = await params;
   if (!hasLang(lang)) notFound();
   const t = translator(lang);
+  // The page's nonce (proxy.ts): without it the browser would refuse the script below. Reading it renders every page on request.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     // The scripts mark <html> (phone app, signed in, theme) before React takes over.
     <html lang={lang} className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: APP_MODE_SCRIPT + ";" + SIGNED_IN_SCRIPT + ";" + THEME_SCRIPT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: APP_MODE_SCRIPT + ";" + SIGNED_IN_SCRIPT + ";" + THEME_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col font-sans">
         <LangProvider lang={lang}>
+          {IS_PREPROD && (
+            <div className="bg-warn/20 px-3 py-1 text-center text-xs font-medium">
+              {t("Préproduction : site d'essai, avec sa propre base de données. Rien n'y est payant ni envoyé aux vrais utilisateurs.")}
+            </div>
+          )}
           <NativeApp />
           {/* "app-chrome": the site's bars and footer, which the trading journal hides (globals.css). */}
           <div className="app-chrome contents">

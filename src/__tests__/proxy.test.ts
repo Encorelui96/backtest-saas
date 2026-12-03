@@ -106,3 +106,26 @@ describe("proxy (phone app)", () => {
     expect(call("GET", "/tarifs", { "user-agent": "Mozilla/5.0 (Linux; Android 14) Chrome/130.0" }).status).not.toBe(307);
   });
 });
+
+describe("proxy (Content Security Policy)", () => {
+  const nonceOf = (policy: string | null) => /'nonce-([^']+)'/.exec(policy ?? "")?.[1];
+
+  it("gives each page its own nonce, in the answer and in the request Next.js renders", () => {
+    const a = call("GET", "/tarifs", {});
+    const b = call("GET", "/tarifs", {});
+    const nonce = nonceOf(a.headers.get("content-security-policy"));
+    expect(nonce).toBeTruthy();
+    expect(nonce).not.toBe(nonceOf(b.headers.get("content-security-policy")));
+    // NextResponse.rewrite/next pass the request's new headers to the page in x-middleware-request-*.
+    expect(a.headers.get("x-middleware-request-x-nonce")).toBe(nonce);
+    expect(nonceOf(a.headers.get("x-middleware-request-content-security-policy"))).toBe(nonce);
+  });
+
+  it("covers the English pages too", () => {
+    expect(nonceOf(call("GET", "/en/tarifs", {}).headers.get("content-security-policy"))).toBeTruthy();
+  });
+
+  it("lets the browser's reports through without an Origin check", () => {
+    expect(passed(call("POST", "/api/csp-report", { origin: "null" }))).toBe(true);
+  });
+});
