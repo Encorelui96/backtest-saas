@@ -7,6 +7,7 @@ import { pct, r } from "@/lib/client/format";
 import { closedResult, summarize, type JournalSetup } from "@/lib/journal";
 import { Tip } from "./learn";
 import { Alert, Button, Card, Field } from "./ui";
+import { JournalSetupPage } from "./journal-setup-page";
 import type { JournalData } from "./journal-shared";
 
 interface Draft {
@@ -79,11 +80,16 @@ export function JournalSetups({ data, onChanged }: { data: JournalData; onChange
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [strategies, setStrategies] = useState<{ id: string; name: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // The setup whose own page is open (its figures and the comparison to its backtest).
+  const [opened, setOpened] = useState<string | null>(null);
   const currency = new Map(data.accounts.map((a) => [a.id, a.currency]));
 
   useEffect(() => {
     api<{ id: string; name: string }[]>("/api/strategies").then(setStrategies, () => {});
   }, []);
+
+  const openedSetup = opened ? data.setups.find((s) => s.id === opened) : undefined;
+  if (openedSetup) return <JournalSetupPage setup={openedSetup} data={data} onBack={() => setOpened(null)} onChanged={onChanged} />;
 
   const act = async (fn: () => Promise<unknown>) => {
     setError(null);
@@ -150,6 +156,9 @@ export function JournalSetups({ data, onChanged }: { data: JournalData; onChange
             }
             actions={
               <span className="flex gap-3 text-xs text-muted">
+                <button onClick={() => setOpened(s.id)} className="text-accent hover:underline">
+                  {tl("Ouvrir")}
+                </button>
                 <button onClick={() => setEditing(s.id)} className="hover:text-fg">
                   {tl("Modifier")}
                 </button>
@@ -170,6 +179,11 @@ export function JournalSetups({ data, onChanged }: { data: JournalData; onChange
                 </Link>
               )}
               {numbers(s.id)}
+              {s.strategyId && (
+                <button onClick={() => setOpened(s.id)} className="self-start text-xs text-accent hover:underline">
+                  {s.compareBacktestId ? tl("Voir la comparaison au backtest →") : tl("Comparer au backtest →")}
+                </button>
+              )}
             </div>
           </Card>
         ),

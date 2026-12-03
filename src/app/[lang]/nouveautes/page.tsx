@@ -13,6 +13,10 @@ const CHANGES: { month: string; items: { title: string; text: string }[] }[] = [
     month: "Décembre 2026",
     items: [
       {
+        title: "Journal : tes trades face au backtest",
+        text: "Dans le journal, chaque configuration a sa page : ses résultats réels, et le bouton « Comparer au backtest » qui teste la stratégie reliée sur la période de tes trades. Trades communs, signaux manqués, trades hors backtest, l'écart trade par trade, la série de pertes et la baisse max réelles face au backtest. Offres payantes.",
+      },
+      {
         title: "Ton abonnement dans Backtest Lab",
         text: "Mon compte, « Gérer mon abonnement » : change d'offre, ta carte et tes factures, ou résilie, sans quitter le site. Une offre supérieure s'applique tout de suite, une offre inférieure à la fin de la période déjà payée.",
       },
