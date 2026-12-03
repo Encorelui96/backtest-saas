@@ -8,20 +8,24 @@ export function setFormatLocale(locale: string) {
   LOCALE = locale;
 }
 
+/** A value that rounds to 0 at `digits` decimals, as 0: "0 %", not "-0 %" or "+0,0 %". */
+const shown = (x: number, digits: number) => (Math.abs(x) < 0.5 * 10 ** -digits ? 0 : x);
+
 export function pct(x: number | null | undefined, digits = 1, sign = true) {
   if (x === null || x === undefined || !Number.isFinite(x)) return "—";
-  const s = x.toLocaleString(LOCALE, { minimumFractionDigits: digits, maximumFractionDigits: digits });
-  return `${sign && x > 0 ? "+" : ""}${s}${LOCALE === "fr-FR" ? " %" : "%"}`;
+  const v = shown(x, digits);
+  const s = v.toLocaleString(LOCALE, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return `${sign && v > 0 ? "+" : ""}${s}${LOCALE === "fr-FR" ? " %" : "%"}`;
 }
 
 export function num(x: number | null | undefined, digits = 2) {
   if (x === null || x === undefined || !Number.isFinite(x)) return "—";
-  return x.toLocaleString(LOCALE, { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return shown(x, digits).toLocaleString(LOCALE, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 export function r(x: number | null | undefined, digits = 2) {
   if (x === null || x === undefined || !Number.isFinite(x)) return "—";
-  return `${x > 0 ? "+" : ""}${num(x, digits)} R`;
+  return `${shown(x, digits) > 0 ? "+" : ""}${num(x, digits)} R`;
 }
 
 export function money(x: number | null | undefined) {
