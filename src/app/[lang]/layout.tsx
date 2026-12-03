@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Nav, NavFallback } from "@/components/nav";
@@ -58,11 +59,13 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
   const { lang } = await params;
   if (!hasLang(lang)) notFound();
   const t = translator(lang);
+  // The page's nonce (proxy.ts): without it the browser would refuse the script below. Reading it renders every page on request.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     // The scripts mark <html> (phone app, signed in, theme) before React takes over.
     <html lang={lang} className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: APP_MODE_SCRIPT + ";" + SIGNED_IN_SCRIPT + ";" + THEME_SCRIPT }} />
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: APP_MODE_SCRIPT + ";" + SIGNED_IN_SCRIPT + ";" + THEME_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col font-sans">
         <LangProvider lang={lang}>

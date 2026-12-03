@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isPhoneApp } from "@/lib/app-mode";
+import { CSP_REPORT_PATH, newNonce, pageCsp } from "@/lib/csp";
 import { translatorOf } from "@/lib/server/lang";
 
 const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -30,6 +31,8 @@ function siteHosts(req: NextRequest) {
  */
 function checkOrigin(req: NextRequest) {
   if (SAFE.has(req.method) || req.nextUrl.pathname.startsWith("/api/auth/")) return NextResponse.next();
+  // The browser's reports of what the page's policy blocked: they change nothing, and may come without a usable Origin.
+  if (req.nextUrl.pathname === CSP_REPORT_PATH) return NextResponse.next();
   const origin = req.headers.get("origin");
   if (origin === null) return NextResponse.next();
   const host = hostOf(origin);
@@ -72,11 +75,11 @@ function keepOutOfApp(req: NextRequest) {
  * Pages live under app/[lang]. The French site keeps its addresses (/tarifs is served from /fr/tarifs);
  * the English one is under /en. /fr/… redirects to the address without it, so each page has one URL.
  */
-function routeLanguage(req: NextRequest) {
+function routeLanguage(req: NextRequest, headers: Headers) {
   const { pathname, search } = req.nextUrl;
-  if (pathname === "/en" || pathname.startsWith("/en/")) return NextResponse.next();
+  if (pathname === "/en" || pathname.startsWith("/en/")) return NextResponse.next({ request: { headers } });
   // The share image only exists under /fr: without its prefix there is no page to send link previews to.
-  if (pathname === "/fr/opengraph-image") return NextResponse.next();
+  if (pathname === "/fr/opengraph-image") return NextResponse.next({ request: { headers } });
   if (pathname === "/fr" || pathname.startsWith("/fr/")) {
     const url = req.nextUrl.clone();
     url.pathname = pathname.slice(3) || "/";
@@ -103,12 +106,27 @@ function routeLanguage(req: NextRequest) {
   const url = req.nextUrl.clone();
   url.pathname = `/fr${pathname === "/" ? "" : pathname}`;
   url.search = search;
-  return NextResponse.rewrite(url);
+  return NextResponse.rewrite(url, { request: { headers } });
+}
+
+/**
+ * Each page gets a fresh nonce: in the policy sent to the browser, and in the request, where Next.js
+ * reads it to stamp its scripts (and the root layout, through x-nonce, its own).
+ */
+function routePage(req: NextRequest) {
+  const nonce = newNonce();
+  const policy = pageCsp(nonce);
+  const headers = new Headers(req.headers);
+  headers.set("x-nonce", nonce);
+  headers.set("content-security-policy", policy);
+  const res = routeLanguage(req, headers);
+  res.headers.set("Content-Security-Policy", policy);
+  return res;
 }
 
 export function proxy(req: NextRequest) {
   if (req.nextUrl.pathname.startsWith("/api/")) return checkOrigin(req);
-  return toPublicAddress(req) ?? keepOutOfApp(req) ?? routeLanguage(req);
+  return toPublicAddress(req) ?? keepOutOfApp(req) ?? routePage(req);
 }
 
 export const config = {
