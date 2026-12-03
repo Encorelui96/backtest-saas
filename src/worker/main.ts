@@ -4,6 +4,7 @@ import { notifyFailed, notifyFinished } from "../lib/server/backtest-notice";
 import { pool } from "../lib/server/db";
 import { housekeepingTick } from "../lib/server/housekeeping";
 import { journalRemindersTick } from "../lib/server/journal-reminders";
+import { runWalkForwardJob } from "../lib/server/walk-forward";
 import { alertAdmins, watchMemory } from "../lib/server/admin-alert";
 import { startTelegram } from "./telegram";
 
@@ -31,6 +32,17 @@ async function runBacktestJob(job: Job) {
   await notifyFinished(job, payload, id, summary);
 }
 
+/** A walk-forward of a stored backtest (Pro plan): no e-mail at the end, the report's page follows it. */
+async function runWalkForward(job: Job) {
+  let lastSave = 0;
+  const id = await runWalkForwardJob(job, async (share, label) => {
+    if (Date.now() - lastSave < 500 && share < 1) return;
+    lastSave = Date.now();
+    await reportProgress(job.id, share, label);
+  });
+  await finishJob(job.id, id);
+}
+
 async function loop() {
   console.log("[worker] prêt");
   while (!stopping) {
@@ -50,8 +62,9 @@ async function loop() {
     }
     const t0 = Date.now();
     try {
-      if (job.kind !== "backtest") throw new Error(`Type de tâche inconnu : ${job.kind}`);
-      await runBacktestJob(job);
+      if (job.kind === "backtest") await runBacktestJob(job);
+      else if (job.kind === "walkforward") await runWalkForward(job);
+      else throw new Error(`Type de tâche inconnu : ${job.kind}`);
       console.log(`[worker] ${job.id} terminé en ${((Date.now() - t0) / 1000).toFixed(1)} s`);
     } catch (e) {
       const ref = job.id;

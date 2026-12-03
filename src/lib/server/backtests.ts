@@ -37,8 +37,8 @@ export function validateBacktest(input: Strategy, config: BacktestConfig) {
   return { strategy, problems, start, end };
 }
 
-/** Downloads the data and computes the full report. Runs in the worker. */
-export async function computeBacktest(input: Strategy, config: BacktestConfig, onProgress: (share: number, label: string) => Promise<void>) {
+/** Downloads the candles a test reads: its own timeframe from before the start (indicator warm-up), and the higher ones its rules use. */
+export async function loadSeries(input: Strategy, config: BacktestConfig, onProgress: (share: number, label: string) => Promise<void>) {
   const { strategy, problems, start, end } = validateBacktest(input, config);
   await onProgress(0.02, "Chargement des cours");
   const candles = await getCandles(strategy.symbol, strategy.interval, start - warmupMs(strategy), end, {
@@ -54,6 +54,12 @@ export async function computeBacktest(input: Strategy, config: BacktestConfig, o
   for (const tf of higherTimeframes(strategy)) {
     higher[tf] = await getCandles(strategy.symbol, tf, start - higherTimeframeWarmupMs(strategy, tf), end);
   }
+  return { strategy, problems, candles, startIndex, higher };
+}
+
+/** Downloads the data and computes the full report. Runs in the worker. */
+export async function computeBacktest(input: Strategy, config: BacktestConfig, onProgress: (share: number, label: string) => Promise<void>) {
+  const { strategy, problems, candles, startIndex, higher } = await loadSeries(input, config, onProgress);
   await onProgress(0.2, "Simulation des trades");
   const report = await buildReport(candles, startIndex, strategy, config, higher, (d) =>
     onProgress(0.2 + d * 0.75, d < 0.25 ? "Simulation des trades" : "Tests de robustesse"),

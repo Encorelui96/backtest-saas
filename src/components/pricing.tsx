@@ -58,6 +58,7 @@ function highlights(p: Plan, prev: Plan | null) {
   if (p.live && !prev?.live) lines.push(tr("Suivi Live et {0} alertes Telegram", [p.alerts]));
   if (p.indicatorTier === 1 && (prev?.indicatorTier ?? 0) === 0) lines.push(tr("Indicateurs en plus : Heikin Ashi, Stoch RSI, Aroon, CMF"));
   if (p.indicatorTier === 2 && (prev?.indicatorTier ?? 0) < 2) lines.push(tr("Tous les indicateurs avancés : structure de marché, FVG, divergences"));
+  if (p.walkForward && !prev?.walkForward) lines.push(tr("Optimisation des paramètres validée en walk-forward"));
   if (prev?.live && (p.concurrentJobs > prev.concurrentJobs || p.alerts > prev.alerts))
     lines.push(tr("{0} backtests en même temps, {1} alertes Telegram", [p.concurrentJobs, p.alerts]));
   if (prev?.journalDashboard && (p.journalCaptures !== prev.journalCaptures || p.journalImages > prev.journalImages)) {
@@ -82,6 +83,7 @@ function rows(): { label: string; values: (string | boolean)[] }[] {
     { label: tr("Backtests en même temps"), values: each((p) => String(p.concurrentJobs)) },
     { label: tr("Robustesse détaillée"), values: each((p) => p.advanced) },
     { label: tr("Comparatif des prop firms"), values: each((p) => p.advanced) },
+    { label: tr("Optimisation walk-forward"), values: each((p) => p.walkForward) },
     { label: tr("Suivi Live des stratégies"), values: each((p) => p.live) },
     { label: tr("Alertes Telegram"), values: each((p) => (p.alerts ? String(p.alerts) : false)) },
     { label: tr("Heikin Ashi, Stoch RSI, Aroon, CMF"), values: each((p) => p.indicatorTier >= 1) },

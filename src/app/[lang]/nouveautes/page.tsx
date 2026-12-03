@@ -13,6 +13,10 @@ const CHANGES: { month: string; items: { title: string; text: string }[] }[] = [
     month: "Décembre 2026",
     items: [
       {
+        title: "Pro : optimisation walk-forward",
+        text: "Dans l'onglet Robustesse d'un backtest, l'offre Pro optimise 1 ou 2 réglages de la stratégie fenêtre après fenêtre : les meilleurs réglages d'une période d'étude sont jugés sur la période suivante, jamais vue. Tu vois ce qu'une stratégie réoptimisée aurait vraiment donné, face aux réglages d'origine, avec la carte de toutes les combinaisons. Compte comme un backtest du mois.",
+      },
+      {
         title: "Journal : ta revue de la semaine",
         text: "Le week-end et le lundi, le journal affiche la revue de ta semaine : trades clôturés, résultat en R, gagnants, part dans le plan et ton erreur la plus coûteuse. Tu choisis un seul point à travailler, qui reste en haut du journal toute la semaine. Le lundi à 7 h, le même bilan arrive par e-mail avec tes trades encore ouverts ; désactivable dans Mon compte.",
       },

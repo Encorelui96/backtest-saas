@@ -24,6 +24,7 @@ import { SharePanel } from "./share-panel";
 import { StrategyPanel } from "./strategy-panel";
 import { AnalysisPanel, RiskPanel } from "./trade-insights";
 import { Alert, Button, Card, Stat, Tabs } from "./ui";
+import { WalkForwardCard } from "./walk-forward";
 
 interface Stored {
   id: string;
@@ -234,7 +235,7 @@ export function BacktestResults({ id, shared = false }: { id: string; shared?: b
         />
       )}
       {tab === "analysis" && <AnalysisPanel trades={report.trades} strategy={strategy} period={report.period} />}
-      {tab === "robustness" && (locked ? <RobustnessSummary report={report} /> : <Robustness report={report} hasR={hasR} />)}
+      {tab === "robustness" && (locked ? <RobustnessSummary report={report} /> : <Robustness report={report} hasR={hasR} walkForward={shared ? null : { id, plan }} />)}
       {tab === "risk" && <RiskPanel trades={report.trades} strategy={strategy} />}
       {tab === "prop" && <PropFirmPanel trades={report.trades} strategy={strategy} locked={locked} />}
       {tab === "strategy" && <StrategyPanel name={name} strategy={strategy} config={config} period={report.period} />}
@@ -661,7 +662,7 @@ function RobustnessSummary({ report }: { report: BacktestReport }) {
   );
 }
 
-function Robustness({ report, hasR }: { report: BacktestReport; hasR: boolean }) {
+function Robustness({ report, hasR, walkForward }: { report: BacktestReport; hasR: boolean; walkForward: { id: string; plan: ReturnType<typeof usePlan> } | null }) {
   const tl = useT();
   const tx = useText();
   const { monteCarlo: mc, edge, split, sensitivity, doubleCosts } = report.robustness;
@@ -795,6 +796,7 @@ function Robustness({ report, hasR }: { report: BacktestReport; hasR: boolean })
         )}
         <p className="mt-2 text-xs text-muted">{tl("Chaque réglage est décalé de −40 % à +40 %, les autres restant fixes. Si seul le réglage choisi gagne, le résultat tient probablement de la chance.")}</p>
       </Card>
+      {walkForward && <WalkForwardCard backtestId={walkForward.id} knobs={sensitivity.rows} plan={walkForward.plan} />}
     </div>
   );
 }

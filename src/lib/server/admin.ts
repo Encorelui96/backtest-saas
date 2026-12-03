@@ -26,7 +26,7 @@ export async function adminMetrics(): Promise<AdminMetrics> {
            (SELECT max(e.created_at) FROM usage_events e WHERE e.user_id = u.id)
          ) AS last_activity,
          COALESCE((SELECT p.plan FROM plans p WHERE p.user_id = u.id), 'free') AS plan,
-         (SELECT count(*) FROM jobs j WHERE j.user_id = u.id AND j.kind = 'backtest' AND j.created_at >= $1 AND j.status <> 'failed') AS backtests_month,
+         (SELECT count(*) FROM jobs j WHERE j.user_id = u.id AND j.kind IN ('backtest', 'walkforward') AND j.created_at >= $1 AND j.status <> 'failed') AS backtests_month,
          (SELECT count(*) FROM usage_events e WHERE e.user_id = u.id AND e.kind = 'ai' AND e.created_at >= $1) AS ai_month
        FROM "user" u`,
       [since],
