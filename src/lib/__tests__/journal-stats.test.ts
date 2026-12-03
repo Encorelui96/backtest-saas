@@ -31,6 +31,7 @@ const account: JournalAccount = {
   sessionStart: null,
   sessionEnd: null,
   timeZone: "Europe/Paris",
+  challenge: null,
 };
 
 /** A buy of 1 unit, entry 100 and stop 99: 1R = 1 $, so the exit 100 + r gives r. Opened an hour before closing. */

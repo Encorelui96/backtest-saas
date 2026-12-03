@@ -45,10 +45,11 @@ import {
   type TradeError,
 } from "@/lib/journal";
 import { captureDraft, guessExitReason, plannedStop, reachedTarget, type CaptureResult } from "@/lib/journal-capture";
+import { challengeLimitReached } from "@/lib/journal-challenge";
 import { FieldHelp, Help, useBeginner } from "./learn";
 import { NumberInput } from "./number-input";
 import { Alert, Button, Field } from "./ui";
-import { Choice, amount, fromLocalInput, otherTrades, toLocalInput, type CaptureQuota, type JournalData } from "./journal-shared";
+import { Choice, amount, challengeTrades, fromLocalInput, otherTrades, toLocalInput, type CaptureQuota, type JournalData } from "./journal-shared";
 import { CaptureButton, CaptureImport, OffsetSelect, savedOffset } from "./journal-capture";
 import { ImageStrip, type PendingImage } from "./journal-images";
 
@@ -332,6 +333,9 @@ export function TradeForm({
   const setupId = d.setup && d.setup !== OFF_PLAN && d.setup !== NO_SETUP ? d.setup : null;
   const checks =
     account && fields && !shape ? planChecks({ openedAt, setupId, riskPct, noStop: d.noStop }, account, otherTrades(data, d.accountId, trade?.id ?? null, currency)) : [];
+  // A challenge account: its loss limits as they stood at the entry, like the server checks on saving.
+  if (account?.challenge && fields && !shape && challengeLimitReached(account.capital, account.challenge, challengeTrades(data, account.id, trade?.id ?? null, currency), openedAt))
+    checks.push("challenge-limit");
   const ruleBreaks = checks.filter((x) => x !== "risk");
   const answers: PlanAnswers =
     plan.followed === null ? NO_ANSWERS : { setup: !plan.broke.includes("setup"), entry: !plan.broke.includes("entry"), exit: !plan.broke.includes("exit") };

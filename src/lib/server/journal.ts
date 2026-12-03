@@ -26,6 +26,7 @@ import {
   type PlanCheck,
 } from "../journal";
 import { importKey } from "../journal-import";
+import { challengeLimitReached, type ChallengeRules } from "../journal-challenge";
 import type { SessionUser } from "./auth";
 import { newId, query, queryOne } from "./db";
 import { UserError } from "./errors";
@@ -70,6 +71,18 @@ const hour = z
   .nullable()
   .refine((h) => h === null || minutesOf(h) !== null, { message: "heure attendue (HH:MM)" });
 
+/** A challenge's rules (src/lib/journal-challenge.ts): percentages of the starting capital, the firm's daily reset. */
+const ChallengeInput = z.object({
+  phase: z.string().trim().min(1).max(40),
+  targetPct: z.number().positive().max(100),
+  dailyLossPct: z.number().positive().max(100).nullable(),
+  totalLossPct: z.number().positive().max(100).nullable(),
+  lossType: z.enum(["static", "trailing"]),
+  minDays: z.number().int().min(1).max(365).nullable(),
+  resetZone: z.string().max(64).refine(isTimeZone, { message: "fuseau horaire inconnu" }),
+  resetTime: z.string().refine((h) => minutesOf(h) !== null, { message: "heure attendue (HH:MM)" }),
+});
+
 export const AccountInput = z.object({
   name: z.string().trim().min(1).max(60),
   kind: z.enum(ACCOUNT_KINDS),
@@ -84,6 +97,8 @@ export const AccountInput = z.object({
   sessionEnd: hour,
   timeZone: z.string().max(64).refine(isTimeZone, { message: "fuseau horaire inconnu" }),
   archived: z.boolean().optional(),
+  // Kept only on a challenge account; left out by older pages, which keeps what is stored (see accountValues).
+  challenge: ChallengeInput.nullable().optional(),
 });
 export type AccountInput = z.infer<typeof AccountInput>;
 
@@ -180,6 +195,7 @@ interface AccountRow {
   time_zone: string;
   archived: boolean;
   created_at: Date;
+  challenge: ChallengeRules | null;
 }
 
 const account = (r: AccountRow): JournalAccount => ({
@@ -197,6 +213,7 @@ const account = (r: AccountRow): JournalAccount => ({
   timeZone: r.time_zone,
   archived: r.archived,
   createdAt: r.created_at.getTime(),
+  challenge: r.kind === "challenge" ? (r.challenge ?? null) : null,
 });
 
 interface SetupRow {
@@ -343,6 +360,9 @@ export async function openTrades(userId: string): Promise<number> {
 
 const ACCOUNT_COLUMNS = ["name", "kind", "currency", "capital", "risk_pct", "max_daily_loss_r", "max_trades_day", "trading_days", "session_start", "session_end", "time_zone"];
 
+/** The challenge's rules as stored: only on a challenge account. */
+const challengeValue = (a: AccountInput) => (a.kind === "challenge" && a.challenge ? JSON.stringify(a.challenge) : null);
+
 const accountValues = (a: AccountInput) => [
   a.name,
   a.kind,
@@ -368,10 +388,11 @@ export async function createAccount(user: SessionUser, input: AccountInput): Pro
           })
         : new QuotaError("Tu as atteint {0} comptes dans le journal : archive ou supprime un compte pour en ajouter un.", [plan.journalAccounts]);
     }
+    const n = ACCOUNT_COLUMNS.length;
     const [r] = await run<Record<string, unknown>>(
-      `INSERT INTO journal_accounts (id, user_id, ${ACCOUNT_COLUMNS.join(", ")})
-       VALUES ($1, $2, ${ACCOUNT_COLUMNS.map((_, i) => `$${i + 3}`).join(", ")}) RETURNING *`,
-      [newId(), user.id, ...accountValues(input)],
+      `INSERT INTO journal_accounts (id, user_id, ${ACCOUNT_COLUMNS.join(", ")}, challenge)
+       VALUES ($1, $2, ${ACCOUNT_COLUMNS.map((_, i) => `$${i + 3}`).join(", ")}, $${n + 3}::jsonb) RETURNING *`,
+      [newId(), user.id, ...accountValues(input), challengeValue(input)],
     );
     return account(r as unknown as AccountRow);
   });
@@ -380,9 +401,11 @@ export async function createAccount(user: SessionUser, input: AccountInput): Pro
 export async function updateAccount(userId: string, id: string, input: AccountInput): Promise<JournalAccount | null> {
   const n = ACCOUNT_COLUMNS.length;
   const r = await queryOne<AccountRow>(
-    `UPDATE journal_accounts SET ${ACCOUNT_COLUMNS.map((c, i) => `${c} = $${i + 3}`).join(", ")}, archived = coalesce($${n + 3}, archived)
+    // A body without `challenge` (an older page, or archiving) keeps the stored rules; another kind drops them.
+    `UPDATE journal_accounts SET ${ACCOUNT_COLUMNS.map((c, i) => `${c} = $${i + 3}`).join(", ")}, archived = coalesce($${n + 3}, archived),
+       challenge = CASE WHEN $4 <> 'challenge' THEN NULL WHEN $${n + 5}::boolean THEN $${n + 4}::jsonb ELSE challenge END
      WHERE id = $1 AND user_id = $2 RETURNING *`,
-    [id, userId, ...accountValues(input), input.archived ?? null],
+    [id, userId, ...accountValues(input), input.archived ?? null, challengeValue(input), input.challenge !== undefined],
   );
   return r ? account(r) : null;
 }
@@ -490,6 +513,17 @@ async function evaluate(userId: string, t: TradeInput, id: string | null): Promi
   const capital = a.capital + (sum?.pnl ?? 0);
   const others = near.map((r) => trade(r)).map((o) => ({ openedAt: o.openedAt, closedAt: o.close?.closedAt ?? null, r: o.close ? resultR(o, o.close) : null }));
   const checks = planChecks({ openedAt: t.openedAt, setupId: t.setupId, riskPct: riskPercent(riskAmount(t), capital), noStop: t.noStop }, account(a), others);
+  // A challenge account: its loss limits as they stood when the trade opened (closed trades only).
+  const rules = account(a).challenge;
+  if (rules) {
+    const closed = await query<{ opened_at: Date; closed_at: Date; amount: number }>(
+      `SELECT opened_at, closed_at, ((exit_price - entry) * (CASE WHEN side = 'long' THEN 1 ELSE -1 END) * size * point_value - fees)::float8 AS amount
+       FROM journal_trades WHERE account_id = $1 AND user_id = $2 AND closed_at IS NOT NULL AND closed_at <= $3 AND id <> $4`,
+      [a.id, userId, new Date(t.openedAt), id ?? ""],
+    );
+    const past = closed.map((c) => ({ openedAt: c.opened_at.getTime(), closedAt: c.closed_at.getTime(), amount: c.amount }));
+    if (challengeLimitReached(a.capital, rules, past, t.openedAt)) checks.push("challenge-limit");
+  }
   return { checks, planFollowed: planStatus(checks, t.planAnswers) };
 }
 

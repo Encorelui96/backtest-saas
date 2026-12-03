@@ -15,6 +15,7 @@ import { JournalTrades } from "./journal-trades";
 import { JournalCalendar } from "./journal-calendar";
 import { JournalDashboard } from "./journal-dashboard";
 import { JournalNotes } from "./journal-notes";
+import { ChallengePanels } from "./journal-challenge";
 import { TradeForm, type TradeFormMode } from "./journal-trade-form";
 import { JOURNAL_CHANGED, type JournalData } from "./journal-shared";
 import { NO_FILTER, type TradeFilter } from "@/lib/journal-stats";
@@ -246,6 +247,8 @@ export function Journal() {
   const [filter, setFilter] = useState<TradeFilter>(NO_FILTER);
   // When the section was opened: the calendar starts on that month.
   const [openedAt, setOpenedAt] = useState(0);
+  // When the data last came: the challenge panels read today's margin at that time.
+  const [loadedAt, setLoadedAt] = useState(0);
   const [form, setForm] = useState<{ trade: JournalTrade | null; mode: TradeFormMode; now: number } | null>(null);
   const [importing, setImporting] = useState(false);
 
@@ -254,6 +257,7 @@ export function Journal() {
       api<JournalData>("/api/journal").then(
         (d) => {
           setData(d);
+          setLoadedAt(Date.now());
           setError(null);
           window.dispatchEvent(new CustomEvent(JOURNAL_CHANGED, { detail: d.trades.filter((t) => !t.close).length }));
         },
@@ -301,6 +305,7 @@ export function Journal() {
       open={data.trades.filter((t) => !t.close).length}
     >
       {error && <Alert tone="error">{error}</Alert>}
+      {(section === "trades" || section === "calendar" || section === "dashboard") && <ChallengePanels data={data} accountId={filter.accountId} now={Math.max(openedAt, loadedAt)} />}
 
       {section === "trades" && (
         <JournalTrades

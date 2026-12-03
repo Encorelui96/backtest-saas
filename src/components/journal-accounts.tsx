@@ -10,6 +10,7 @@ import { NumberInput } from "./number-input";
 import { PlanLock } from "./plan-lock";
 import { Alert, Button, Card, Field } from "./ui";
 import { accountBody, amount, deviceTimeZone, type JournalData } from "./journal-shared";
+import { CHALLENGE_PRESETS_CHECKED, DEFAULT_CHALLENGE, challengePresets, type ChallengeRules } from "@/lib/journal-challenge";
 
 interface Draft {
   name: string;
@@ -23,7 +24,12 @@ interface Draft {
   tradingDays: number;
   sessionStart: string;
   sessionEnd: string;
+  /** Used when the kind is "challenge". */
+  challenge: ChallengeRules;
 }
+
+/** Time zones of the firms' daily resets, and a few more. */
+const RESET_ZONES = ["Europe/Prague", "Europe/London", "America/New_York", "UTC", "Europe/Paris"];
 
 const blank: Draft = {
   name: "",
@@ -36,6 +42,7 @@ const blank: Draft = {
   tradingDays: ALL_DAYS,
   sessionStart: "",
   sessionEnd: "",
+  challenge: DEFAULT_CHALLENGE,
 };
 
 const draftOf = (a: JournalAccount): Draft => ({
@@ -49,6 +56,7 @@ const draftOf = (a: JournalAccount): Draft => ({
   tradingDays: a.tradingDays ?? ALL_DAYS,
   sessionStart: a.sessionStart ?? "",
   sessionEnd: a.sessionEnd ?? "",
+  challenge: a.challenge ?? DEFAULT_CHALLENGE,
 });
 
 /** Creates or edits an account: its capital and planned risk give 1R its meaning. */
@@ -65,6 +73,7 @@ export function AccountForm({ account, onDone, onCancel }: { account?: JournalAc
     if (!d.riskPct || d.riskPct <= 0) return setError(tl("Indique ton risque prévu par trade, en % du capital."));
     if (Boolean(d.sessionStart) !== Boolean(d.sessionEnd)) return setError(tl("Indique le début et la fin des horaires, ou aucun des deux."));
     if (!d.tradingDays) return setError(tl("Garde au moins un jour de trading."));
+    if (d.kind === "challenge" && !(d.challenge.targetPct > 0)) return setError(tl("Indique l'objectif du challenge, en % du capital."));
     setBusy(true);
     setError(null);
     try {
@@ -81,6 +90,7 @@ export function AccountForm({ account, onDone, onCancel }: { account?: JournalAc
         sessionEnd: d.sessionEnd || null,
         // A new account takes this device's time zone; an edit keeps its own.
         timeZone: account?.timeZone ?? deviceTimeZone(),
+        challenge: d.kind === "challenge" ? { ...d.challenge, phase: d.challenge.phase.trim() || tl("Phase 1") } : null,
       };
       await api(account ? `/api/journal/accounts/${account.id}` : "/api/journal/accounts", { method: account ? "PUT" : "POST", json: body });
       onDone();
@@ -119,6 +129,7 @@ export function AccountForm({ account, onDone, onCancel }: { account?: JournalAc
           <NumberInput nullable value={d.riskPct} onChange={(v) => set({ riskPct: v })} min={0} step={0.25} />
         </Field>
       </div>
+      {d.kind === "challenge" && <ChallengeFields value={d.challenge} onChange={(challenge) => set({ challenge })} />}
       <div className="flex flex-col gap-3 border-t border-line pt-3">
         <div>
           <h3 className="text-sm font-semibold">
@@ -174,6 +185,74 @@ export function AccountForm({ account, onDone, onCancel }: { account?: JournalAc
             {tl("Annuler")}
           </Button>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** The rules of a challenge account (step 5), with the known challenges to start from. */
+function ChallengeFields({ value: c, onChange }: { value: ChallengeRules; onChange: (c: ChallengeRules) => void }) {
+  const tl = useT();
+  const presets = challengePresets();
+  const set = (patch: Partial<ChallengeRules>) => onChange({ ...c, ...patch });
+  const zones = RESET_ZONES.includes(c.resetZone) ? RESET_ZONES : [c.resetZone, ...RESET_ZONES];
+  return (
+    <div className="flex flex-col gap-3 border-t border-line pt-3">
+      <div>
+        <h3 className="text-sm font-semibold">
+          {tl("Règles du challenge")}
+          <Help id="prop-firm" />
+        </h3>
+        <p className="text-xs text-muted">{tl("Le journal suit l'objectif et les pertes max avec tes trades clôturés, et te prévient avant la limite du jour.")}</p>
+      </div>
+      <Field label={tl("Partir d'un challenge connu")} hint={tl("Règles relevées sur les sites officiels le {0} : vérifie-les, elles changent souvent.", [CHALLENGE_PRESETS_CHECKED])}>
+        <select
+          value=""
+          onChange={(e) => {
+            const p = presets.find((x) => x.id === e.target.value);
+            if (p) onChange(p.rules);
+          }}
+        >
+          <option value="">{tl("Choisir…")}</option>
+          {presets.map((p) => (
+            <option key={p.id} value={p.id}>
+              {tl(p.label)}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label={tl("Étape en cours")}>
+          <input value={c.phase} maxLength={40} placeholder={tl("Phase 1")} onChange={(e) => set({ phase: e.target.value })} />
+        </Field>
+        <Field label={tl("Objectif (% du capital)")}>
+          <NumberInput value={c.targetPct} onChange={(v) => set({ targetPct: v })} min={0} step={0.5} />
+        </Field>
+        <Field label={tl("Perte max du jour (% du capital)")} hint={tl("Comptée depuis le solde à la remise à zéro.")}>
+          <NumberInput nullable value={c.dailyLossPct} onChange={(v) => set({ dailyLossPct: v })} min={0} step={0.5} placeholder="5" />
+        </Field>
+        <Field label={tl("Perte max totale (% du capital)")}>
+          <div className="flex gap-1">
+            <NumberInput nullable value={c.totalLossPct} onChange={(v) => set({ totalLossPct: v })} min={0} step={0.5} placeholder="10" className="min-w-0 flex-1" />
+            <select value={c.lossType} onChange={(e) => set({ lossType: e.target.value as ChallengeRules["lossType"] })} aria-label={tl("Type de perte max")}>
+              <option value="static">{tl("fixe")}</option>
+              <option value="trailing">{tl("suiveuse")}</option>
+            </select>
+          </div>
+        </Field>
+        <Field label={tl("Jours de trading minimum")}>
+          <NumberInput nullable value={c.minDays} onChange={(v) => set({ minDays: v === null ? null : Math.max(1, Math.round(v)) })} min={1} step={1} placeholder="4" />
+        </Field>
+        <Field label={tl("Remise à zéro du jour")}>
+          <div className="flex gap-1">
+            <input type="time" value={c.resetTime} onChange={(e) => set({ resetTime: e.target.value || "00:00" })} aria-label={tl("Heure")} className="min-w-0 flex-1" />
+            <select value={c.resetZone} onChange={(e) => set({ resetZone: e.target.value })} aria-label={tl("Fuseau horaire")}>
+              {zones.map((z) => (
+                <option key={z}>{z}</option>
+              ))}
+            </select>
+          </div>
+        </Field>
       </div>
     </div>
   );

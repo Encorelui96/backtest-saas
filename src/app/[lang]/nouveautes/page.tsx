@@ -13,6 +13,10 @@ const CHANGES: { month: string; items: { title: string; text: string }[] }[] = [
     month: "Décembre 2026",
     items: [
       {
+        title: "Journal : ton challenge prop firm suivi en direct",
+        text: "Un compte de type challenge prend les règles de ta prop firm (objectif, perte max du jour et totale, fixe ou suiveuse, jours minimum, remise à zéro), préremplies pour les challenges connus. En haut du journal : la marge du jour et la marge totale en devise et en R, la progression vers l'objectif et les jours comptés, avec une alerte à 50 % puis 80 % de la perte max du jour. Un trade ouvert après la limite est signalé hors plan.",
+      },
+      {
         title: "Journal : tes trades face au backtest",
         text: "Dans le journal, chaque configuration a sa page : ses résultats réels, et le bouton « Comparer au backtest » qui teste la stratégie reliée sur la période de tes trades. Trades communs, signaux manqués, trades hors backtest, l'écart trade par trade, la série de pertes et la baisse max réelles face au backtest. Offres payantes.",
       },
