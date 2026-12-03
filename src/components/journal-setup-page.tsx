@@ -57,7 +57,7 @@ export function JournalSetupPage({ setup, data, onBack, onChanged }: { setup: Jo
   const period = comparePeriod(real);
 
   const [strategy, setStrategy] = useState<{ name: string; symbol: string; interval: string } | null>(null);
-  const [test, setTest] = useState<StoredTest | null>(null);
+  const [loaded, setLoaded] = useState<StoredTest | null>(null);
   const [job, setJob] = useState<JobState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [all, setAll] = useState(false);
@@ -71,9 +71,11 @@ export function JournalSetupPage({ setup, data, onBack, onChanged }: { setup: Jo
   }, [setup.strategyId]);
 
   useEffect(() => {
-    if (!setup.compareBacktestId) return setTest(null);
-    api<StoredTest>(`/api/backtests/${setup.compareBacktestId}`).then(setTest, (e) => setError((e as Error).message));
+    if (!setup.compareBacktestId) return;
+    api<StoredTest>(`/api/backtests/${setup.compareBacktestId}`).then(setLoaded, (e) => setError((e as Error).message));
   }, [setup.compareBacktestId]);
+  // The backtest of the setup's current comparison: a reloaded setup without one shows none.
+  const test = loaded && loaded.id === setup.compareBacktestId ? loaded : null;
 
   const comparison: Comparison | null = useMemo(
     () => (test ? compareToBacktest(real, test.report.trades, INTERVAL_MS[test.strategy.interval]) : null),
