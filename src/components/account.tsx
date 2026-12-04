@@ -11,6 +11,7 @@ import { Alert, Button, Card, Field } from "./ui";
 import { AlertsPanel } from "./alerts-panel";
 import { NotificationsCard } from "./notifications-card";
 import { TwoFactorCard } from "./two-factor-card";
+import { McpCard } from "./mcp-card";
 
 interface Me {
   user: { id: string; email: string; name: string } | null;
@@ -179,6 +180,7 @@ export function Account() {
         <Link href="/admin" className="rounded-lg border border-line bg-panel px-4 py-3 text-sm hover:border-accent">
           {tl("Pilotage : activation, rétention, coût de l'IA →")}</Link>
       )}
+      <McpCard />
       <NotificationsCard />
       <AlertsPanel />
       <EmailsCard enabled={me.testEmails} journal={me.journalEmails} />

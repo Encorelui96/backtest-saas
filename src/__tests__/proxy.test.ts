@@ -129,3 +129,20 @@ describe("proxy (Content Security Policy)", () => {
     expect(passed(call("POST", "/api/csp-report", { origin: "null" }))).toBe(true);
   });
 });
+
+describe("proxy (MCP and OAuth)", () => {
+  it("lets AI clients call the MCP server and OAuth's token and registration, from any origin", () => {
+    for (const path of ["/api/mcp", "/api/oauth/token", "/api/oauth/register"]) expect(passed(call("POST", path, { origin: "https://claude.ai" })), path).toBe(true);
+  });
+
+  it("keeps the Origin check on the user's answer, which rides on the session cookie", () => {
+    expect(call("POST", "/api/oauth/authorize", { origin: "https://evil.example" }).status).toBe(403);
+  });
+
+  it("serves the OAuth metadata at the standard addresses, outside the language pages", () => {
+    const rewritten = (path: string) => call("GET", path, {}).headers.get("x-middleware-rewrite");
+    expect(rewritten("/.well-known/oauth-authorization-server")).toBe("http://localhost:3000/api/oauth/metadata");
+    expect(rewritten("/.well-known/oauth-protected-resource/api/mcp")).toBe("http://localhost:3000/api/oauth/resource");
+    expect(rewritten("/.well-known/oauth-protected-resource")).toBe("http://localhost:3000/api/oauth/resource");
+  });
+});

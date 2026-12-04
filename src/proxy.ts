@@ -33,11 +33,33 @@ function checkOrigin(req: NextRequest) {
   if (SAFE.has(req.method) || req.nextUrl.pathname.startsWith("/api/auth/")) return NextResponse.next();
   // The browser's reports of what the page's policy blocked: they change nothing, and may come without a usable Origin.
   if (req.nextUrl.pathname === CSP_REPORT_PATH) return NextResponse.next();
+  // The MCP server and OAuth's token and registration: they never read the session cookie, only a token or nothing.
+  if (NO_COOKIE_ROUTES.includes(req.nextUrl.pathname)) return NextResponse.next();
   const origin = req.headers.get("origin");
   if (origin === null) return NextResponse.next();
   const host = hostOf(origin);
   if (host && siteHosts(req).has(host)) return NextResponse.next();
   return NextResponse.json({ error: translatorOf(req)("Requête refusée : elle ne vient pas de Backtest Lab.") }, { status: 403 });
+}
+
+/** POST routes any page or app may call (AI clients, MCP inspectors): they act with a bearer token, never the visitor's session. */
+const NO_COOKIE_ROUTES = ["/api/mcp", "/api/oauth/token", "/api/oauth/register"];
+
+/**
+ * The OAuth metadata an AI reads to connect to the MCP server (RFC 8414, RFC 9728), at the addresses the standard
+ * fixes, with or without the resource's path after them. Served by API routes: they are not pages, in no language.
+ */
+const WELL_KNOWN: [string, string][] = [
+  ["/.well-known/oauth-authorization-server", "/api/oauth/metadata"],
+  ["/.well-known/oauth-protected-resource", "/api/oauth/resource"],
+];
+
+function routeWellKnown(req: NextRequest) {
+  const { pathname } = req.nextUrl;
+  for (const [prefix, target] of WELL_KNOWN) {
+    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) return NextResponse.rewrite(new URL(target, req.url));
+  }
+  return null;
 }
 
 /** The address Render gives every service: it stays reachable, but it isn't the site's public one. */
@@ -126,7 +148,7 @@ function routePage(req: NextRequest) {
 
 export function proxy(req: NextRequest) {
   if (req.nextUrl.pathname.startsWith("/api/")) return checkOrigin(req);
-  return toPublicAddress(req) ?? keepOutOfApp(req) ?? routePage(req);
+  return routeWellKnown(req) ?? toPublicAddress(req) ?? keepOutOfApp(req) ?? routePage(req);
 }
 
 export const config = {

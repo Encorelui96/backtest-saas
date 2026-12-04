@@ -47,6 +47,8 @@ export interface Plan {
   journalImages: number;
   /** Parameter optimization checked by walk-forward, from a backtest's Robustness tab. Each run counts as one backtest. */
   walkForward: boolean;
+  /** Connecting an AI (Claude, ChatGPT…) to the account through the MCP server, to run and read backtests from it. */
+  mcp: boolean;
 }
 
 export const PLANS: Record<PlanId, Plan> = {
@@ -70,6 +72,7 @@ export const PLANS: Record<PlanId, Plan> = {
     journalCaptures: 5,
     journalImages: 20,
     walkForward: false,
+    mcp: false,
   },
   trader: {
     id: "trader",
@@ -91,6 +94,7 @@ export const PLANS: Record<PlanId, Plan> = {
     journalCaptures: 150,
     journalImages: 750,
     walkForward: false,
+    mcp: true,
   },
   advanced: {
     id: "advanced",
@@ -112,6 +116,7 @@ export const PLANS: Record<PlanId, Plan> = {
     journalCaptures: 400,
     journalImages: 2000,
     walkForward: false,
+    mcp: true,
   },
   pro: {
     id: "pro",
@@ -135,6 +140,7 @@ export const PLANS: Record<PlanId, Plan> = {
     journalCaptures: 1000,
     journalImages: 5000,
     walkForward: true,
+    mcp: true,
   },
 };
 
