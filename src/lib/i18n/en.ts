@@ -2547,5 +2547,11 @@ export const EN: Record<string, string> = {
   "Connectée le {0}": "Connected on {0}",
   "Déconnecter": "Disconnect",
   "Connecte ton IA à Backtest Lab (MCP)": "Connect your AI to Backtest Lab (MCP)",
-  "Dès l'offre Trader, Mon compte donne l'adresse d'un serveur MCP : ajoute-la comme connecteur dans Claude, ChatGPT ou une autre IA, autorise-la, puis demande-lui de lancer tes backtests et d'en lire les résultats. Chaque test compte dans ton quota du mois.": "From the Trader plan, My account gives the address of an MCP server: add it as a connector in Claude, ChatGPT or another AI, allow it, then ask it to run your backtests and read their results. Each test counts in your monthly quota.",
+  "Dès l'offre Trader, le bouton « Connecter mon IA » de l'accueil ajoute Backtest Lab à Claude, Cursor ou VS Code en un clic (pour ChatGPT et les autres, l'adresse se copie). Autorise-la, puis demande-lui de lancer tes backtests et d'en lire les résultats. Chaque test compte dans ton quota du mois.": "From the Trader plan, the home page's “Connect my AI” button adds Backtest Lab to Claude, Cursor or VS Code in one click (for ChatGPT and the others, the address is copied). Allow it, then ask it to run your backtests and read their results. Each test counts in your monthly quota.",
+  "Connecter mon IA": "Connect my AI",
+  "Adresse copiée. Dans ChatGPT, crée une application avec cette adresse (il faut y activer le mode développeur, réservé à ses offres payantes), puis autorise Backtest Lab.": "Address copied. In ChatGPT, create an app with this address (developer mode must be on, only in its paid plans), then allow Backtest Lab.",
+  "Une autre IA (Le Chat, Gemini CLI, Claude Code…) : copie l'adresse dans ses connecteurs MCP.": "Another AI (Le Chat, Gemini CLI, Claude Code…): copy the address into its MCP connectors.",
+  "Ton IA ouvre ensuite une page Backtest Lab : clique sur « Autoriser ». Chaque backtest lancé par ton IA compte dans ton quota du mois.": "Your AI then opens a Backtest Lab page: click “Allow”. Each backtest your AI runs counts in your monthly quota.",
+  "Connecte ton IA à Backtest Lab": "Connect your AI to Backtest Lab",
+  "Demande à ton IA de tester tes idées : elle lance les backtests sur Backtest Lab et te lit les résultats.": "Ask your AI to test your ideas: it runs the backtests on Backtest Lab and reads you the results.",
 };

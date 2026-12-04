@@ -79,7 +79,13 @@ const secret = (prefix: string) => `${prefix}_${randomBytes(32).toString("base64
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-/** Where an app may get the code back: an https address, or http on the user's own machine (RFC 8252), never with a fragment or a password. */
+/** The editors that get the code back on their own address (RFC 8252 §7.1), for the one-click links of lib/mcp-links.ts. */
+const APP_SCHEMES = new Set(["cursor:", "vscode:", "vscode-insiders:"]);
+
+/**
+ * Where an app may get the code back: an https address, http on the user's own machine (RFC 8252), or an editor's
+ * own scheme; never with a fragment or a password, never javascript:, data: or file:.
+ */
 export function validRedirectUri(uri: unknown): uri is string {
   if (typeof uri !== "string" || uri.length > 500) return false;
   let url: URL;
@@ -89,7 +95,7 @@ export function validRedirectUri(uri: unknown): uri is string {
     return false;
   }
   if (url.hash || url.username || url.password) return false;
-  if (url.protocol === "https:") return true;
+  if (url.protocol === "https:" || APP_SCHEMES.has(url.protocol)) return true;
   return url.protocol === "http:" && LOOPBACK.has(url.hostname);
 }
 
@@ -114,7 +120,7 @@ export async function registerClient(body: unknown) {
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   const uris = b.redirect_uris;
   if (!Array.isArray(uris) || uris.length === 0 || uris.length > 10 || !uris.every(validRedirectUri)) {
-    throw new OAuthError("invalid_redirect_uri", "redirect_uris must be https addresses (or http on localhost), 1 to 10 of them.");
+    throw new OAuthError("invalid_redirect_uri", "redirect_uris must be https addresses (or http on localhost, or an editor's own scheme), 1 to 10 of them.");
   }
   const name = typeof b.client_name === "string" && b.client_name.trim() ? b.client_name.trim().slice(0, 80) : "Application";
   const id = `btl_${randomBytes(16).toString("hex")}`;

@@ -17,6 +17,9 @@ import { useBeginner } from "./learn";
 import { PmfSurvey } from "./pmf-survey";
 import { RenameBacktest, RenameButton } from "./rename-backtest";
 import { Welcome } from "./welcome";
+import { ConnectAiPanel } from "./connect-ai";
+
+const AI_BUTTON = "inline-block rounded-md border border-white/25 bg-bg/70 px-4 py-2 text-sm font-medium backdrop-blur hover:border-accent";
 
 interface Me {
   usage: { plan: { id: string; label: string; backtestsPerMonth: number; aiPerMonth: number }; backtests: number; ai: number; resetsAt: string } | null;
@@ -123,6 +126,7 @@ export function Dashboard() {
   const [strategies, setStrategies] = useState<{ id: string; name: string; strategy: Strategy; favorite: boolean; updatedAt: number }[] | null>(null);
   const [backtests, setBacktests] = useState<BacktestRow[] | null>(null);
   const [me, setMe] = useState<Me | null>(null);
+  const [aiOpen, setAiOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [found, setFound] = useState<{ query: string; rows: BacktestRow[] } | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -187,12 +191,22 @@ export function Dashboard() {
         <div className="relative flex h-full flex-col justify-center gap-2 px-4 sm:px-6">
           <h1 className="text-xl font-semibold sm:text-2xl">{tl("Une idée de stratégie ?")}</h1>
           <p className="max-w-sm text-sm text-fg/75">{tl("Teste-la sur des années de cours avant d'y mettre un euro.")}</p>
-          <div>
+          <div className="flex flex-wrap gap-2">
             <Link href="/strategies/new" className="inline-block rounded-md bg-accent px-4 py-2 text-sm font-medium text-white shadow-lg shadow-accent/30 hover:brightness-110">
               {tl("Nouveau backtest")}</Link>
+            {/* Below Trader, the button leads to the offers (out of the phone app, which can't sell them). */}
+            {me?.usage && (me.usage.plan.id === "free" ? (
+              <Link href="/tarifs" className={`web-only ${AI_BUTTON}`}>
+                {tl("Connecter mon IA")}</Link>
+            ) : (
+              <button type="button" onClick={() => setAiOpen((o) => !o)} aria-expanded={aiOpen} className={AI_BUTTON}>
+                {tl("Connecter mon IA")}</button>
+            ))}
           </div>
         </div>
       </section>
+
+      {aiOpen && <ConnectAiPanel onClose={() => setAiOpen(false)} />}
 
       <TickerTape />
 
