@@ -28,10 +28,11 @@ export async function GET(req: Request) {
       journalEmails: settings[0]?.journal_emails ?? true,
       googleEnabled,
       emailLinksEnabled,
-      // Online payment: whether this account can pay, in test mode (administrators only), and its subscription.
+      // Online payment: whether this account can pay, in test mode (administrators only), whether it is open to everyone
+      // (a visitor can pay once signed in), and the account's subscription.
       billing: user
-        ? { open: billingOpenFor(user), test: stripeEnabled() && !liveMode(), subscription: stripeEnabled() ? await subscriptionOf(user.id) : null }
-        : { open: false, test: false, subscription: null },
+        ? { open: billingOpenFor(user), test: stripeEnabled() && !liveMode(), live: liveMode(), subscription: stripeEnabled() ? await subscriptionOf(user.id) : null }
+        : { open: false, test: false, live: liveMode(), subscription: null },
     });
   });
 }

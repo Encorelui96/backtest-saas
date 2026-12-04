@@ -98,6 +98,8 @@ function rows(): { label: string; values: (string | boolean)[] }[] {
 interface BillingState {
   open: boolean;
   test: boolean;
+  /** Open to everyone (a live key): a visitor can pay once signed in. */
+  live?: boolean;
   subscription: { plan: PlanId; billing: Billing; status: string; periodEnd: string | null; cancelAtPeriodEnd: boolean } | null;
 }
 
@@ -152,7 +154,10 @@ function PromoBox({ code, onCode, billing }: { code: string; onCode: (v: string)
   );
 }
 
-/** Four offers, Trader highlighted, then the one on quote; paid offers record interest until online payment opens, then go to Stripe. */
+/**
+ * Four offers, Trader highlighted, then the one on quote; paid offers record interest until online payment opens, then go
+ * to Stripe. Once it is open to everyone, a visitor is asked to create an account first, then picks the offer here.
+ */
 export function Pricing() {
   const tl = useT();
   const { data: session } = authClient.useSession();
@@ -160,7 +165,7 @@ export function Pricing() {
   const [current, setCurrent] = useState<PlanId | null>(null);
   const [wanted, setWanted] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [pay, setPay] = useState<BillingState>({ open: false, test: false, subscription: null });
+  const [pay, setPay] = useState<BillingState>({ open: false, test: false, live: false, subscription: null });
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [code, setCode] = useState("");
@@ -169,8 +174,8 @@ export function Pricing() {
   const promoApplies = promoOn && isPromoCode(code);
   const range = challengeRange();
 
+  // Read for visitors too: the page is prerendered, and only the server knows whether payment is open to everyone.
   useEffect(() => {
-    if (!session) return;
     api<{ usage: { plan: { id: PlanId } } | null; interests: string[]; billing?: BillingState }>("/api/me")
       .then((m) => {
         setCurrent(m.usage?.plan.id ?? null);
@@ -241,6 +246,8 @@ export function Pricing() {
           <Alert tone="warn">
             {tl("Mode test, visible des administrateurs seulement : aucun paiement réel. Carte 4242 4242 4242 4242, une date future et n'importe quel code.")}</Alert>
         )
+      ) : pay.live ? (
+        !session && <Alert tone="info">{tl("Crée ton compte gratuit, puis choisis ton offre : le paiement passe par Stripe.")}</Alert>
       ) : (
         <Alert tone="info">
           {tl("Le paiement en ligne n'est pas encore ouvert. Clique sur « Je veux cette offre » : c'est ce qui décidera quand l'ouvrir, et tu ne paies rien aujourd'hui.")}</Alert>
@@ -328,7 +335,7 @@ export function Pricing() {
                     href="/connexion?mode=signup&next=/tarifs"
                     className={`block rounded-md px-4 py-2 text-center font-medium ${featured ? "bg-accent text-white hover:brightness-110" : "border border-line hover:border-accent"}`}
                   >
-                    {tl("Je veux cette offre")}</Link>
+                    {pay.live ? tl("Choisir {0}", [tl(p.label)]) : tl("Je veux cette offre")}</Link>
                 )}
               </div>
             </section>
@@ -467,7 +474,7 @@ export function Pricing() {
                           ) : session ? (
                             <button onClick={() => wantPack(p.id)} className="w-full rounded-md border border-line px-3 py-1.5 text-sm font-medium hover:border-accent sm:w-auto">
                               {tl("Je veux cette recharge")}</button>
-                          ) : (
+                          ) : pay.live ? null : (
                             <Link href="/connexion?mode=signup&next=/tarifs" className="block rounded-md border border-line px-3 py-1.5 text-center text-sm font-medium hover:border-accent">
                               {tl("Je veux cette recharge")}</Link>
                           )}
