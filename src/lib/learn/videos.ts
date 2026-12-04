@@ -12,6 +12,7 @@ export interface LearnVideo {
 }
 
 export const LEARN_VIDEOS: Record<string, LearnVideo[]> = {
+  macd: [{ title: "MACD : le croisement 12/26/9 est-il rentable sur 5 ans ? (4 marchés)", url: "https://www.youtube.com/watch?v=b6JwwdUa94c" }],
   rsi: [{ title: "J'ai testé la règle RSI 30/70 sur 4 marchés (5 ans, vrais frais)", url: "https://www.youtube.com/watch?v=3lp7_EqTZBk" }],
 };
 

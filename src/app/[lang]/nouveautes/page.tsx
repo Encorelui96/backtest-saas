@@ -13,6 +13,10 @@ const CHANGES: { month: string; items: { title: string; text: string }[] }[] = [
     month: "Décembre 2026",
     items: [
       {
+        title: "Nouvelle vidéo : le MACD",
+        text: "Dans Apprendre, sous le MACD : le croisement 12/26/9 testé sur 5 ans et 4 marchés (Bitcoin, euro-dollar, or, Nasdaq), avec les vrais frais.",
+      },
+      {
         title: "Pro : optimisation walk-forward",
         text: "Dans l'onglet Robustesse d'un backtest, l'offre Pro optimise 1 ou 2 réglages de la stratégie fenêtre après fenêtre : les meilleurs réglages d'une période d'étude sont jugés sur la période suivante, jamais vue. Tu vois ce qu'une stratégie réoptimisée aurait vraiment donné, face aux réglages d'origine, avec la carte de toutes les combinaisons. Compte comme un backtest du mois.",
       },

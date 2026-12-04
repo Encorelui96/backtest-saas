@@ -2289,6 +2289,8 @@ export const EN: Record<string, string> = {
   "Décembre 2026": "December 2026",
   "Tarifs et réseaux dans Mon compte": "Pricing and social links in My account",
   "Mon compte a un bouton vers la page Tarifs, et nos réseaux (X, Instagram, TikTok et maintenant YouTube), chacun à ses couleurs.": "My account has a button to the Pricing page, and our social accounts (X, Instagram, TikTok and now YouTube), each in its own colours.",
+  "Nouvelle vidéo : le MACD": "New video: the MACD",
+  "Dans Apprendre, sous le MACD : le croisement 12/26/9 testé sur 5 ans et 4 marchés (Bitcoin, euro-dollar, or, Nasdaq), avec les vrais frais.": "In Learn, under the MACD: the 12/26/9 crossover tested over 5 years on 4 markets (Bitcoin, euro-dollar, gold, Nasdaq), with real fees. In French.",
   "Nos vidéos dans Apprendre": "Our videos in Learn",
   "Sous chaque indicateur, une case vidéo : la miniature et le lien quand la vidéo longue est sortie, « Vidéo bientôt » en attendant. Première : la règle RSI 30/70 sur 4 marchés.": "Under each indicator, a video box: its thumbnail and link once the long video is out, « Video coming soon » until then. First up: the RSI 30/70 rule on 4 markets. The videos are in French.",
   "2 décembre 2026": "December 2, 2026",
