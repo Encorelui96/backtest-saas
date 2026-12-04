@@ -9,6 +9,7 @@ import { pool } from "./db";
 import { authRateLimitStorage } from "./rate-limit";
 import { translator, type Lang } from "@/lib/i18n";
 import { sendWelcome } from "./welcome";
+import { CODE_REQUIRED, emailOfLink, requiresCode, type Accounts } from "./two-factor-link";
 
 /**
  * Accounts: e-mail and password, plus Google when its keys are set. Everything
@@ -62,7 +63,43 @@ function langOfContext(ctx: unknown): Lang {
   }
 }
 
-async function sendMagicLink({ email, url }: { email: string; url: string }) {
+/** The sign-in page in the language of `url` (a link carrying its callbackURL), on the site's own address. */
+function signInPageOf(url: string, lang: Lang) {
+  return `${new URL(url).origin}${lang === "en" ? "/en" : ""}/connexion`;
+}
+
+/**
+ * Instead of a link, to an account that asks for a code: whoever asked learns why nothing opens, and the owner
+ * learns that someone asked. The page that asked shows the usual "check your e-mail": it never tells which
+ * addresses have the code turned on.
+ */
+async function sendCodeRequiredEmail(to: string, url: string) {
+  const lang = langOfLink(url);
+  const t = translator(lang);
+  const page = signInPageOf(url, lang);
+  const { error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
+    from: process.env.EMAIL_FROM ?? "Backtest Lab <connexion@example.com>",
+    to,
+    subject: t("Connexion par lien fermée sur ton compte"),
+    text: t(
+      "Bonjour,\n\nUn lien de connexion à Backtest Lab vient d'être demandé pour cette adresse. Ton compte demande un code à 6 chiffres : la connexion par lien est fermée. Connecte-toi avec ton mot de passe, puis le code de ton application d'authentification :\n{0}\n\nSi ce n'est pas toi, ignore ce message : personne n'est entré dans ton compte.",
+      [page],
+    ),
+    html: t(
+      "<p>Bonjour,</p><p>Un lien de connexion à Backtest Lab vient d'être demandé pour cette adresse. Ton compte demande un code à 6 chiffres : la connexion par lien est fermée. <a href=\"{0}\">Connecte-toi avec ton mot de passe</a>, puis le code de ton application d'authentification.</p><p>Si ce n'est pas toi, ignore ce message : personne n'est entré dans ton compte.</p>",
+      [attr(page)],
+    ),
+  });
+  if (error) throw new Error(`Envoi de l'e-mail impossible : ${error.message}`);
+}
+
+async function sendMagicLink({ email, url }: { email: string; url: string }, ctx?: { context: { internalAdapter: unknown } }) {
+  const accounts = ctx?.context.internalAdapter as Accounts | undefined;
+  if (accounts && (await requiresCode(accounts, email))) {
+    if (devSignInLinks) console.log(`\n[connexion] Lien refusé pour ${email} : le compte demande un code.\n`);
+    else await sendCodeRequiredEmail(email, url);
+    return;
+  }
   if (devSignInLinks) {
     console.log(`\n[connexion] Lien de connexion pour ${email} :\n${url}\n`);
     return;
@@ -144,6 +181,15 @@ export const auth = betterAuth({
   // A password found in a public leak is refused wherever one is chosen: it is the first one an attacker tries.
   hooks: {
     before: createAuthMiddleware(async (ctx) => {
+      // A link sent before the account turned the code on: refused, back to the sign-in page with the reason.
+      if (ctx.path === "/magic-link/verify") {
+        const accounts = ctx.context.internalAdapter as unknown as Accounts;
+        const email = await emailOfLink(accounts, (ctx.query as Record<string, unknown> | undefined)?.token);
+        if (email && (await requiresCode(accounts, email))) {
+          throw ctx.redirect(`${signInPageOf(ctx.context.baseURL, langOfContext(ctx))}?error=${CODE_REQUIRED}`);
+        }
+        return;
+      }
       const field = NEW_PASSWORD_FIELD[ctx.path];
       if (!field) return;
       const password = (ctx.body as Record<string, unknown> | undefined)?.[field];
@@ -198,7 +244,7 @@ export const auth = betterAuth({
   plugins: [
     ...(emailLinksEnabled || devSignInLinks ? [magicLink({ sendMagicLink, expiresIn: 10 * 60 })] : []),
     // Optional second step after the password: a 6-digit code from an authenticator app, or one of 10 backup codes.
-    // It guards the password sign-in; the e-mail link and Google rely on the mailbox or on Google's own second step.
+    // It guards the password sign-in, and closes the e-mail link (two-factor-link.ts); Google relies on Google's own second step.
     twoFactor({ issuer: "Backtest Lab" }),
     nextCookies(),
   ],
