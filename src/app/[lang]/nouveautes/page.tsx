@@ -14,7 +14,7 @@ const CHANGES: { month: string; items: { title: string; text: string }[] }[] = [
     items: [
       {
         title: "Connecte ton IA à Backtest Lab (MCP)",
-        text: "Dès l'offre Trader, Mon compte donne l'adresse d'un serveur MCP : ajoute-la comme connecteur dans Claude, ChatGPT ou une autre IA, autorise-la, puis demande-lui de lancer tes backtests et d'en lire les résultats. Chaque test compte dans ton quota du mois.",
+        text: "Dès l'offre Trader, le bouton « Connecter Claude / ChatGPT » de l'accueil ajoute Backtest Lab à Claude en un clic ; pour ChatGPT et les autres IA, l'adresse se copie. Autorise-la, puis demande-lui de lancer tes backtests et d'en lire les résultats. Chaque test compte dans ton quota du mois.",
       },
       {
         title: "Nouvelle vidéo : le MACD",

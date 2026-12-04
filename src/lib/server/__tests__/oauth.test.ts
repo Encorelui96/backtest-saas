@@ -22,7 +22,10 @@ describe("OAuth: return addresses and PKCE", () => {
     expect(validRedirectUri("http://localhost:6274/callback")).toBe(true);
     expect(validRedirectUri("http://127.0.0.1:33418/cb")).toBe(true);
     expect(validRedirectUri("http://evil.example/cb")).toBe(false);
+    expect(validRedirectUri("cursor://anysphere.cursor-retrieval/oauth/user-backtestlab/callback")).toBe(true);
     expect(validRedirectUri("javascript:alert(1)")).toBe(false);
+    expect(validRedirectUri("data:text/html,hi")).toBe(false);
+    expect(validRedirectUri("file:///etc/passwd")).toBe(false);
     expect(validRedirectUri("https://a.example/cb#frag")).toBe(false);
     expect(validRedirectUri("https://user:pw@a.example/cb")).toBe(false);
     expect(validRedirectUri(42)).toBe(false);
