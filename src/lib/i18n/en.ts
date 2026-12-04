@@ -334,6 +334,7 @@ export const EN: Record<string, string> = {
   "Facturation": "Billing",
   "Au mois": "Monthly",
   "À l'année · 2 mois offerts": "Yearly · 2 months free",
+  "Crée ton compte gratuit, puis choisis ton offre : le paiement passe par Stripe.": "Create your free account, then pick your plan: payment goes through Stripe.",
   "Le paiement en ligne n'est pas encore ouvert. Clique sur « Je veux cette offre » : c'est ce qui décidera quand l'ouvrir, et tu ne paies rien aujourd'hui.": "Online payment isn't open yet. Click \"I want this plan\": that's what will decide when to open it, and you pay nothing today.",
   "Recommandée": "Recommended",
   "Gratuit, sans carte bancaire": "Free, no credit card",
