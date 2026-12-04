@@ -22,7 +22,8 @@ const { getBacktest } = await import("../backtests");
 const { planOf } = await import("../quotas");
 
 const ctx = { user: { id: "u1", email: "a@example.fr", name: "A", emailVerified: true }, lang: "fr" as const, sleep: async () => undefined };
-const rpc = (method: string, params: Record<string, unknown> = {}, id: number | undefined = 1) => handleMessage(id === undefined ? { jsonrpc: "2.0", method, params } : { jsonrpc: "2.0", id, method, params }, ctx);
+const rpc = (method: string, params: Record<string, unknown> = {}) => handleMessage({ jsonrpc: "2.0", id: 1, method, params }, ctx);
+const notify = (method: string) => handleMessage({ jsonrpc: "2.0", method }, ctx);
 
 const strategy = { ...defaultStrategy(), entryLong: [{ conditions: [{ left: { indicator: "rsi", period: 14, period2: null, period3: null, multiplier: null, source: null, value: null, offset: 0, timeframe: null, window: null }, op: "crosses_above", right: { indicator: "number", period: null, period2: null, period3: null, multiplier: null, source: null, value: 30, offset: 0, timeframe: null, window: null } }] }] };
 
@@ -40,7 +41,11 @@ const stored = {
   createdAt: 0,
 };
 
-afterEach(() => vi.clearAllMocks());
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(getJob).mockReset().mockResolvedValue(null);
+  vi.mocked(getBacktest).mockReset().mockResolvedValue(null);
+});
 
 describe("MCP: the protocol", () => {
   it("answers initialize with the version the client asked, when known", async () => {
@@ -52,7 +57,7 @@ describe("MCP: the protocol", () => {
   });
 
   it("stays silent on notifications and answers unknown methods with an error", async () => {
-    expect(await rpc("notifications/initialized", {}, undefined)).toBeNull();
+    expect(await notify("notifications/initialized")).toBeNull();
     expect(await rpc("resources/read")).toMatchObject({ error: { code: -32601 } });
     expect(await handleMessage("nope", ctx)).toMatchObject({ error: { code: -32600 } });
   });
