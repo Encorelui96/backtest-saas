@@ -117,6 +117,29 @@ export interface Signup {
   /** Backtests saved since the account was opened. */
   backtests: number;
   lastActivity: number | null;
+  /** The campaign the account came from ("google / cpc / search_fr"), null without one. */
+  source: string | null;
+}
+
+/** One line per campaign: sign-ups, those who ran a first test, those who pay. `source` null: direct or unknown. */
+export interface SourceLine {
+  source: string | null;
+  signups: number;
+  activated: number;
+  paid: number;
+}
+
+/** Sign-ups grouped by the campaign they came from, most sign-ups first, accounts without a campaign last. */
+export function bySource(rows: { source: string | null; backtests: number; paid: boolean }[]): SourceLine[] {
+  const lines = new Map<string | null, SourceLine>();
+  for (const r of rows) {
+    const l = lines.get(r.source) ?? { source: r.source, signups: 0, activated: 0, paid: 0 };
+    l.signups++;
+    if (r.backtests > 0) l.activated++;
+    if (r.paid) l.paid++;
+    lines.set(r.source, l);
+  }
+  return [...lines.values()].sort((a, b) => (a.source === null ? 1 : 0) - (b.source === null ? 1 : 0) || b.signups - a.signups);
 }
 
 /** Newest sign-ups first, at most `limit` of them: the page stays light however many accounts there are. */
@@ -129,6 +152,7 @@ export interface AdminMetrics {
   funnel: Funnel;
   cohorts: Cohort[];
   signups: Signup[];
+  sources: SourceLine[];
   quotas: { near: number; at: number };
   ai: {
     /** Translations this month, and how many have their tokens recorded. */

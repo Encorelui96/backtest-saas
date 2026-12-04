@@ -1,5 +1,6 @@
 import "server-only";
-import { cohorts, funnel, latestSignups, quotaPressure, type AdminMetrics } from "../admin-metrics";
+import { bySource, cohorts, funnel, latestSignups, quotaPressure, type AdminMetrics } from "../admin-metrics";
+import { sourceKey } from "../campaign-source";
 import type { PlanId } from "../plans";
 import { AI_PRICES } from "./ai";
 import { query } from "./db";
@@ -17,7 +18,7 @@ export async function adminMetrics(): Promise<AdminMetrics> {
   const since = monthStart();
   const now = Date.now();
   const [users, ai, feedback, interest, marketRequests] = await Promise.all([
-    query<{ id: string; email: string; email_verified: boolean; created_at: Date; first_backtest: Date | null; backtests_total: string; last_activity: Date | null; plan: PlanId; backtests_month: string; ai_month: string }>(
+    query<{ id: string; email: string; email_verified: boolean; created_at: Date; first_backtest: Date | null; backtests_total: string; last_activity: Date | null; plan: PlanId; plan_source: string | null; backtests_month: string; ai_month: string; source: string | null; medium: string | null; campaign: string | null }>(
       `SELECT u.id, u.email, u."emailVerified" AS email_verified, u."createdAt" AS created_at,
          (SELECT min(b.created_at) FROM backtests b WHERE b.user_id = u.id) AS first_backtest,
          (SELECT count(*) FROM backtests b WHERE b.user_id = u.id) AS backtests_total,
@@ -26,9 +27,11 @@ export async function adminMetrics(): Promise<AdminMetrics> {
            (SELECT max(e.created_at) FROM usage_events e WHERE e.user_id = u.id)
          ) AS last_activity,
          COALESCE((SELECT p.plan FROM plans p WHERE p.user_id = u.id), 'free') AS plan,
+         (SELECT p.source FROM plans p WHERE p.user_id = u.id) AS plan_source,
+         s.source, s.medium, s.campaign,
          (SELECT count(*) FROM jobs j WHERE j.user_id = u.id AND j.kind IN ('backtest', 'walkforward') AND j.created_at >= $1 AND j.status <> 'failed') AS backtests_month,
          (SELECT count(*) FROM usage_events e WHERE e.user_id = u.id AND e.kind = 'ai' AND e.created_at >= $1) AS ai_month
-       FROM "user" u`,
+       FROM "user" u LEFT JOIN signup_sources s ON s.user_id = u.id`,
       [since],
     ),
     query<{ email: string; model: string | null; calls: string; input: string | null; output: string | null }>(
@@ -63,6 +66,7 @@ export async function adminMetrics(): Promise<AdminMetrics> {
   const count = (a: string) => feedback.filter((f) => f.answer === a).length;
   // Admins have the Pro plan whatever the table says.
   const planOf = (u: (typeof users)[number]): PlanId => (isAdmin({ id: u.id, email: u.email, emailVerified: u.email_verified }) ? "pro" : u.plan);
+  const sourceOf = (u: (typeof users)[number]) => sourceKey(u.source ? { source: u.source, medium: u.medium, campaign: u.campaign } : null);
   return {
     generatedAt: now,
     funnel: funnel(rows, now),
@@ -75,8 +79,11 @@ export async function adminMetrics(): Promise<AdminMetrics> {
         plan: planOf(u),
         backtests: Number(u.backtests_total),
         lastActivity: time(u.last_activity),
+        source: sourceOf(u),
       })),
     ),
+    // Paying = an offer bought on the site (Stripe), not one given by hand.
+    sources: bySource(users.map((u) => ({ source: sourceOf(u), backtests: Number(u.backtests_total), paid: u.plan !== "free" && u.plan_source === "stripe" }))),
     quotas: quotaPressure(users.map((u) => ({ plan: planOf(u), backtests: Number(u.backtests_month), ai: Number(u.ai_month) }))),
     ai: {
       calls,

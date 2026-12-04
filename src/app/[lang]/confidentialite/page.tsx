@@ -51,6 +51,11 @@ function French() {
             <strong>Tes réponses</strong>, si tu en donnes : la question de satisfaction, les offres qui t&apos;intéressent dans la page Tarifs et les paires que tu demandes.
           </li>
           <li>
+            <strong>D&apos;où tu viens</strong>, si tu arrives par le lien d&apos;une de nos campagnes (une annonce Google, par exemple) : le nom de la campagne écrit dans
+            le lien (comme « google / cpc »), gardé 30 jours dans ton navigateur, puis enregistré avec ton compte si tu t&apos;inscris dans la journée qui suit ta
+            connexion. Aucun identifiant publicitaire n&apos;est gardé et rien n&apos;est transmis à Google ni à personne.
+          </li>
+          <li>
             <strong>Tes achats</strong>, si tu prends une offre payante ou une recharge : l&apos;offre, son état (en cours, résiliée), sa date de renouvellement, et la date
             à laquelle tu as accepté les conditions de vente. Ta carte bancaire n&apos;arrive jamais chez nous : tu la saisis sur la page de paiement de Stripe.
           </li>
@@ -76,7 +81,9 @@ function French() {
       <Section title="Cookies">
         <p>
           Le cookie qui te garde connecté, indispensable au service, et, si tu choisis une langue avec les boutons FR / EN, un cookie qui la retient. C&apos;est
-          pourquoi aucun bandeau ne te demande ton accord. Aucun cookie de publicité ni de mesure d&apos;audience.
+          pourquoi aucun bandeau ne te demande ton accord. Aucun cookie de publicité ni outil de mesure d&apos;audience d&apos;un tiers. Seule exception : si tu arrives par
+          le lien d&apos;une de nos campagnes, ton navigateur garde le nom de cette campagne 30 jours (stockage local), pour qu&apos;on compte les inscriptions qu&apos;elle
+          amène ; personne d&apos;autre ne le lit.
         </p>
       </Section>
 
@@ -202,6 +209,11 @@ function English() {
             <strong>Your answers</strong>, if you give any: the satisfaction question, the plans you&apos;re interested in on the Pricing page and the pairs you request.
           </li>
           <li>
+            <strong>Where you come from</strong>, if you arrive through the link of one of our campaigns (a Google ad, for example): the campaign name written in the
+            link (such as &quot;google / cpc&quot;), kept 30 days in your browser, then saved with your account if you sign up within a day of signing in. No advertising
+            identifier is kept and nothing is sent to Google or anyone else.
+          </li>
+          <li>
             <strong>Your purchases</strong>, if you take a paid plan or a recharge: the plan, its state (running, cancelled), its renewal date, and the date you accepted
             the terms of sale. Your card never reaches us: you enter it on Stripe&apos;s payment page.
           </li>
@@ -222,7 +234,8 @@ function English() {
       <Section title="Cookies">
         <p>
           The cookie that keeps you signed in, which the service needs, and, if you choose a language with the FR / EN buttons, a cookie that remembers it. That&apos;s why
-          no banner asks for your consent. No advertising or audience measurement cookie.
+          no banner asks for your consent. No advertising cookie and no third-party audience measurement tool. One exception: if you arrive through the link of one of
+          our campaigns, your browser keeps the campaign&apos;s name for 30 days (local storage), so we can count the sign-ups it brings; no one else reads it.
         </p>
       </Section>
 
