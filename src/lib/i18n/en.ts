@@ -2549,6 +2549,7 @@ export const EN: Record<string, string> = {
   "Connecte ton IA à Backtest Lab (MCP)": "Connect your AI to Backtest Lab (MCP)",
   "Dès l'offre Trader, le bouton « Connecter Claude / ChatGPT » de l'accueil ajoute Backtest Lab à Claude en un clic ; pour ChatGPT et les autres IA, l'adresse se copie. Autorise-la, puis demande-lui de lancer tes backtests et d'en lire les résultats. Chaque test compte dans ton quota du mois.": "From the Trader plan, the home page's “Connect Claude / ChatGPT” button adds Backtest Lab to Claude in one click; for ChatGPT and other AIs, the address is copied. Allow it, then ask it to run your backtests and read their results. Each test counts in your monthly quota.",
   "Connecter Claude / ChatGPT": "Connect Claude / ChatGPT",
+  "Connecter": "Connect",
   "Une autre IA (Le Chat, Cursor, VS Code, Claude Code…) : copie l'adresse dans ses connecteurs MCP.": "Another AI (Le Chat, Cursor, VS Code, Claude Code…): copy the address into its MCP connectors.",
   "Ton IA ouvre ensuite une page Backtest Lab : clique sur « Autoriser ». Chaque backtest lancé par ton IA compte dans ton quota du mois.": "Your AI then opens a Backtest Lab page: click “Allow”. Each backtest your AI runs counts in your monthly quota.",
   "Connecte ton IA à Backtest Lab": "Connect your AI to Backtest Lab",

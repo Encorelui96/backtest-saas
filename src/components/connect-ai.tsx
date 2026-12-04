@@ -12,6 +12,20 @@ const APP_BUTTON = "inline-flex items-center justify-center rounded-md px-3 py-2
 const CLAUDE_COLOUR = "#D97757";
 const CHATGPT_COLOUR = "#000000";
 
+const PILL = "rounded px-1.5 py-0.5 text-xs font-semibold leading-4 text-white";
+
+/** The home button's label: « Connecter » then each app's name on its own colour, as in the panel. */
+export function ConnectAiLabel() {
+  const tl = useT();
+  return (
+    <>
+      {tl("Connecter")}
+      <span className={PILL} style={{ background: CLAUDE_COLOUR }}>Claude</span>
+      <span className={`${PILL} ring-1 ring-white/20`} style={{ background: CHATGPT_COLOUR }}>ChatGPT</span>
+    </>
+  );
+}
+
 /**
  * The ways to connect an AI to the account through the MCP server: one click for Claude, the steps for ChatGPT with
  * the address copied (it has no prefilled link), and the address to copy for the others.

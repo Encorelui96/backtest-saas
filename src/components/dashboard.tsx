@@ -17,10 +17,10 @@ import { useBeginner } from "./learn";
 import { PmfSurvey } from "./pmf-survey";
 import { RenameBacktest, RenameButton } from "./rename-backtest";
 import { Welcome } from "./welcome";
-import { ConnectAiPanel } from "./connect-ai";
+import { ConnectAiLabel, ConnectAiPanel } from "./connect-ai";
 
-/** Outlined in both themes: a white edge on a light page would vanish. */
-const AI_BUTTON = "inline-block rounded-md border border-line bg-panel/90 px-4 py-2 text-sm font-medium shadow-sm backdrop-blur hover:border-accent";
+/** Outlined in both themes: a white edge on a light page would vanish. Same height as « Nouveau backtest ». */
+const AI_BUTTON = "inline-flex items-center justify-center gap-2 rounded-md border border-line bg-panel/90 px-4 py-2 text-sm font-medium shadow-sm backdrop-blur hover:border-accent";
 
 interface Me {
   usage: { plan: { id: string; label: string; backtestsPerMonth: number; aiPerMonth: number }; backtests: number; ai: number; resetsAt: string } | null;
@@ -186,22 +186,25 @@ export function Dashboard() {
 
   return (
     <div className="flex flex-col gap-5">
-      <section className="relative -mx-3 h-40 overflow-hidden border-y border-line bg-panel/40 sm:mx-0 sm:h-44 sm:rounded-xl sm:border">
+      {/* At least 40 (44) high, and taller when the buttons stack on a phone: a fixed height cut them off. */}
+      <section className="relative -mx-3 flex min-h-40 overflow-hidden border-y border-line bg-panel/40 sm:mx-0 sm:min-h-44 sm:rounded-xl sm:border">
         <CandleHero className="absolute inset-0" density={1.4} />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-bg/95 via-bg/70 to-transparent" />
-        <div className="relative flex h-full flex-col justify-center gap-2 px-4 sm:px-6">
+        <div className="relative flex w-full flex-col justify-center gap-2 px-4 py-4 sm:px-6">
           <h1 className="text-xl font-semibold sm:text-2xl">{tl("Une idée de stratégie ?")}</h1>
           <p className="max-w-sm text-sm text-fg/75">{tl("Teste-la sur des années de cours avant d'y mettre un euro.")}</p>
-          <div className="flex flex-wrap gap-2">
-            <Link href="/strategies/new" className="inline-block rounded-md bg-accent px-4 py-2 text-sm font-medium text-white shadow-lg shadow-accent/30 hover:brightness-110">
+          {/* One under the other, full width, on a phone; side by side from the tablet width. */}
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <Link href="/strategies/new" className="inline-block rounded-md bg-accent px-4 py-2 text-center text-sm font-medium text-white shadow-lg shadow-accent/30 hover:brightness-110">
               {tl("Nouveau backtest")}</Link>
             {/* Below Trader, the button leads to the offers (out of the phone app, which can't sell them). */}
             {me?.usage && (me.usage.plan.id === "free" ? (
-              <Link href="/tarifs" className={`web-only ${AI_BUTTON}`}>
-                {tl("Connecter Claude / ChatGPT")}</Link>
+              <Link href="/tarifs" aria-label={tl("Connecter Claude / ChatGPT")} className={`web-only ${AI_BUTTON}`}>
+                <ConnectAiLabel /></Link>
             ) : (
-              <button type="button" onClick={() => setAiOpen((o) => !o)} aria-expanded={aiOpen} className={AI_BUTTON}>
-                {tl("Connecter Claude / ChatGPT")}</button>
+              <button type="button" onClick={() => setAiOpen((o) => !o)} aria-expanded={aiOpen}
+                aria-label={tl("Connecter Claude / ChatGPT")} className={AI_BUTTON}>
+                <ConnectAiLabel /></button>
             ))}
           </div>
         </div>
