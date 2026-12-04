@@ -197,10 +197,10 @@ export function Dashboard() {
             {/* Below Trader, the button leads to the offers (out of the phone app, which can't sell them). */}
             {me?.usage && (me.usage.plan.id === "free" ? (
               <Link href="/tarifs" className={`web-only ${AI_BUTTON}`}>
-                {tl("Connecter mon IA")}</Link>
+                {tl("Connecter Claude / ChatGPT")}</Link>
             ) : (
               <button type="button" onClick={() => setAiOpen((o) => !o)} aria-expanded={aiOpen} className={AI_BUTTON}>
-                {tl("Connecter mon IA")}</button>
+                {tl("Connecter Claude / ChatGPT")}</button>
             ))}
           </div>
         </div>

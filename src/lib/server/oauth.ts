@@ -79,7 +79,7 @@ const secret = (prefix: string) => `${prefix}_${randomBytes(32).toString("base64
 
 const LOOPBACK = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-/** The editors that get the code back on their own address (RFC 8252 §7.1), for the one-click links of lib/mcp-links.ts. */
+/** The editors that get the code back on their own address (RFC 8252 §7.1): Cursor and VS Code, connected with the copied address. */
 const APP_SCHEMES = new Set(["cursor:", "vscode:", "vscode-insiders:"]);
 
 /**

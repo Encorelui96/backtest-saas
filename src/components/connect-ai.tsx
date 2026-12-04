@@ -3,14 +3,18 @@
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/client/i18n";
 import { api } from "@/lib/client/api";
-import { CHATGPT_CONNECTORS, claudeLink, cursorLink, vscodeLink } from "@/lib/mcp-links";
+import { CHATGPT_CONNECTORS, claudeLink } from "@/lib/mcp-links";
 import { Alert, Button, Card } from "./ui";
 
-const APP_BUTTON = "inline-flex items-center justify-center rounded-md border border-line bg-bg px-3 py-2 text-sm font-medium hover:border-accent";
+const APP_BUTTON = "inline-flex items-center justify-center rounded-md px-3 py-2.5 text-sm font-semibold text-white hover:brightness-110";
+
+/** Each app's own colour, like the « Nos réseaux » buttons (no logo: names only). */
+const CLAUDE_COLOUR = "#D97757";
+const CHATGPT_COLOUR = "#000000";
 
 /**
- * The ways to connect an AI to the account through the MCP server: one click for Claude, Cursor and VS Code,
- * ChatGPT's connectors page with the address copied (it has no prefilled link), and the address to copy for the others.
+ * The ways to connect an AI to the account through the MCP server: one click for Claude, ChatGPT's connectors page
+ * with the address copied (it has no prefilled link), and the address to copy for the others.
  */
 export function ConnectAiOptions({ url }: { url: string }) {
   const tl = useT();
@@ -38,22 +42,19 @@ export function ConnectAiOptions({ url }: { url: string }) {
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <a href={claudeLink(url)} target="_blank" rel="noopener noreferrer" className={APP_BUTTON}>
+      <div className="grid grid-cols-2 gap-2">
+        <a href={claudeLink(url)} target="_blank" rel="noopener noreferrer" className={APP_BUTTON} style={{ background: CLAUDE_COLOUR }}>
           Claude</a>
-        <button type="button" onClick={chatgpt} className={APP_BUTTON}>
+        {/* A thin light edge: black on the site's dark background would lose its outline. */}
+        <button type="button" onClick={chatgpt} className={`${APP_BUTTON} border border-white/20`} style={{ background: CHATGPT_COLOUR }}>
           ChatGPT</button>
-        <a href={cursorLink(url)} className={APP_BUTTON}>
-          Cursor</a>
-        <a href={vscodeLink(url)} className={APP_BUTTON}>
-          VS Code</a>
       </div>
       {copied === "chatgpt" && (
         <Alert tone="info">
           {tl("Adresse copiée. Dans ChatGPT, crée une application avec cette adresse (il faut y activer le mode développeur, réservé à ses offres payantes), puis autorise Backtest Lab.")}</Alert>
       )}
       <div>
-        <p className="mb-1 text-xs text-muted">{tl("Une autre IA (Le Chat, Gemini CLI, Claude Code…) : copie l'adresse dans ses connecteurs MCP.")}</p>
+        <p className="mb-1 text-xs text-muted">{tl("Une autre IA (Le Chat, Cursor, VS Code, Claude Code…) : copie l'adresse dans ses connecteurs MCP.")}</p>
         <div className="flex gap-2">
           <input readOnly value={url} onFocus={(e) => e.target.select()} className="min-w-0 flex-1" aria-label={tl("Adresse du serveur MCP")} />
           <Button variant="ghost" onClick={() => copy("address")}>
@@ -67,7 +68,7 @@ export function ConnectAiOptions({ url }: { url: string }) {
   );
 }
 
-/** The panel under the home page's banner, opened by "Connecter mon IA". */
+/** The panel under the home page's banner, opened by "Connecter Claude / ChatGPT". */
 export function ConnectAiPanel({ onClose }: { onClose: () => void }) {
   const tl = useT();
   const [url, setUrl] = useState<string | null>(null);
