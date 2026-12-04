@@ -3,8 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("../db", () => ({ query: vi.fn(async () => []), queryOne: vi.fn(async () => null), transaction: vi.fn() }));
+vi.mock("../admin-alert", () => ({ alertAdmins: vi.fn() }));
 
-const { amountOf, billingOpenFor, couponId, formEncode, liveMode, lookupKey, planOfPrice, promoRefusal, stripeEnabled, verifySignature } = await import("../stripe");
+const stripeModule = await import("../stripe");
+const { amountOf, billingOpenFor, couponId, formEncode, liveMode, lookupKey, planOfPrice, promoRefusal, stripeEnabled, verifySignature } = stripeModule;
 const db = await import("../db");
 
 const env = { ...process.env };
@@ -135,5 +137,65 @@ describe("promotional code", () => {
     expect(couponId("trader", "month")).toBe("bl_noel_m50_1m");
     expect(couponId("trader", "year")).toBe("bl_noel_y60");
     expect(couponId("pro", "year")).toBe("bl_noel_y50");
+  });
+});
+
+describe("refunds and disputes", () => {
+  const { handleEvent } = stripeModule;
+  const calls: { method: string; url: string }[] = [];
+  /** Stripe's answers by path; the calls made are kept. */
+  const stripeAnswers = (answers: Record<string, unknown>) =>
+    vi.stubGlobal("fetch", async (url: string, init: { method: string }) => {
+      const path = url.replace("https://api.stripe.com/v1", "").split("?")[0];
+      calls.push({ method: init.method, url: path });
+      return { ok: true, status: 200, json: async () => answers[path] ?? {} };
+    });
+  const ledger = () => vi.mocked(db.query).mock.calls.filter(([sql]) => String(sql).includes("INSERT INTO credit_ledger"));
+
+  afterEach(() => {
+    calls.length = 0;
+    vi.unstubAllGlobals();
+    vi.mocked(db.query).mockReset().mockResolvedValue([]);
+    vi.mocked(db.queryOne).mockReset().mockResolvedValue(null);
+  });
+
+  const event = (type: string, object: Record<string, unknown>) => ({ id: "evt_1", type, livemode: true, data: { object } });
+  const packPayment = { "/payment_intents/pi_1": { metadata: { user_id: "u1", item: "pack:bt200" } } };
+
+  it("takes back the credits of a recharge refunded in full, at most what is left", async () => {
+    process.env.STRIPE_SECRET_KEY = "sk_live_abc";
+    stripeAnswers(packPayment);
+    vi.mocked(db.queryOne).mockResolvedValue({ n: "150" } as never);
+    await handleEvent(event("charge.refunded", { id: "ch_1", refunded: true, payment_intent: "pi_1", customer: "cus_1" }));
+    expect(ledger()).toHaveLength(1);
+    expect(ledger()[0][1]).toEqual(["u1", "backtest", -150, "stripe-back:pi_1"]);
+  });
+
+  it("leaves the credits after a partial refund, and a refunded subscription payment alone", async () => {
+    process.env.STRIPE_SECRET_KEY = "sk_live_abc";
+    stripeAnswers({ ...packPayment, "/payment_intents/pi_2": { metadata: {} } });
+    await handleEvent(event("charge.refunded", { id: "ch_1", refunded: false, payment_intent: "pi_1" }));
+    await handleEvent(event("charge.refunded", { id: "ch_2", refunded: true, payment_intent: "pi_2", customer: "cus_1" }));
+    expect(ledger()).toHaveLength(0);
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+  });
+
+  it("ends the subscriptions of an account whose subscription payment is disputed", async () => {
+    process.env.STRIPE_SECRET_KEY = "sk_live_abc";
+    stripeAnswers({ "/charges/ch_3": { id: "ch_3", payment_intent: "pi_3", customer: "cus_1" }, "/payment_intents/pi_3": { metadata: {} } });
+    vi.mocked(db.queryOne).mockImplementation((async (sql: string) => (sql.includes("billing_customers") ? { user_id: "u1" } : null)) as never);
+    vi.mocked(db.query).mockImplementation((async (sql: string) => (sql.includes("FROM subscriptions") ? [{ stripe_subscription_id: "sub_1" }] : [])) as never);
+    await handleEvent(event("charge.dispute.created", { id: "dp_1", charge: "ch_3", reason: "fraudulent" }));
+    expect(calls).toContainEqual({ method: "DELETE", url: "/subscriptions/sub_1" });
+    expect(ledger()).toHaveLength(0);
+  });
+
+  it("takes back the credits of a disputed recharge without touching the subscription", async () => {
+    process.env.STRIPE_SECRET_KEY = "sk_live_abc";
+    stripeAnswers({ "/charges/ch_1": { id: "ch_1", payment_intent: "pi_1", customer: "cus_1" }, ...packPayment });
+    vi.mocked(db.queryOne).mockResolvedValue({ n: "500" } as never);
+    await handleEvent(event("charge.dispute.created", { id: "dp_2", charge: "ch_1" }));
+    expect(ledger()[0][1]).toEqual(["u1", "backtest", -200, "stripe-back:pi_1"]);
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
   });
 });
