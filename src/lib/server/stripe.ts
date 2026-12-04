@@ -9,6 +9,7 @@ import type { Lang } from "@/lib/i18n";
 import { query, queryOne } from "./db";
 import { UserError } from "./errors";
 import { isAdmin } from "./quotas";
+import { alertAdmins } from "./admin-alert";
 import type { SessionUser } from "./auth";
 
 /**
@@ -743,6 +744,77 @@ async function creditPack(session: CheckoutSession) {
   }
 }
 
+/* ---------- Refunds and disputes ---------- */
+
+interface Charge {
+  id: string;
+  amount?: number;
+  refunded?: boolean;
+  customer?: Ref;
+  payment_intent?: Ref;
+}
+
+interface Dispute {
+  id: string;
+  charge: Ref;
+  amount?: number;
+  reason?: string;
+}
+
+/** Whose payment it was and what it bought, read from Stripe: the site wrote both on a recharge's payment. */
+async function paymentOf(charge: Charge): Promise<{ userId: string | null; pack: PackId | null; ref: string }> {
+  const intent = idOf(charge.payment_intent);
+  const metadata = intent ? (await stripe<{ metadata?: Record<string, string> }>("GET", `/payment_intents/${intent}`)).metadata : undefined;
+  const customer = idOf(charge.customer);
+  const userId = metadata?.user_id || (customer ? await userOfCustomer(customer) : null);
+  const id = metadata?.item?.match(/^pack:(\w+)$/)?.[1];
+  return { userId, pack: id && id in PACK_BY_ID ? (id as PackId) : null, ref: intent ?? charge.id };
+}
+
+/**
+ * Takes back what a recharge credited, once per payment (reason stripe-back:<payment>): at most what is left,
+ * so credits already spent never leave a debt that a later recharge would pay.
+ */
+async function takeBackPack(userId: string, pack: PackId, ref: string) {
+  for (const [kind, n] of Object.entries(PACK_BY_ID[pack].credits)) {
+    if (!n || n <= 0) continue;
+    const left = await queryOne<{ n: string }>("SELECT coalesce(sum(delta), 0) AS n FROM credit_ledger WHERE user_id = $1 AND kind = $2", [userId, kind]);
+    const take = Math.min(n, Math.max(0, Number(left?.n ?? 0)));
+    if (take > 0) await query("INSERT INTO credit_ledger (user_id, kind, delta, reason) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING", [userId, kind, -take, `stripe-back:${ref}`]);
+  }
+}
+
+/**
+ * A recharge refunded in full loses the credits it gave. A refunded subscription payment changes nothing here:
+ * the offer follows the subscription, which is ended in Stripe when it must end.
+ */
+async function onRefund(charge: Charge) {
+  if (!charge.refunded) return;
+  const { userId, pack, ref } = await paymentOf(charge);
+  if (!userId || !pack) return;
+  await takeBackPack(userId, pack, ref);
+  console.log(`[stripe] recharge ${pack} remboursée : crédits repris au compte ${userId}`);
+}
+
+/**
+ * A payment contested with the bank: the money is taken back from the seller, with a fee. A recharge loses
+ * its credits; a subscription payment ends the account's subscriptions at once, so nothing more is charged
+ * to a card whose holder contests it. The administrators get an e-mail: the answer to the bank is given in Stripe.
+ */
+async function onDispute(dispute: Dispute) {
+  const chargeId = idOf(dispute.charge);
+  if (!chargeId) return;
+  const { userId, pack, ref } = await paymentOf(await stripe<Charge>("GET", `/charges/${chargeId}`));
+  if (userId && pack) await takeBackPack(userId, pack, ref);
+  else if (userId) {
+    const rows = await query<{ stripe_subscription_id: string }>("SELECT stripe_subscription_id FROM subscriptions WHERE user_id = $1 AND livemode = $2 AND status = ANY($3)", [userId, liveMode(), [...KEEPS_PLAN]]);
+    await cancelSubscriptionsOf(userId);
+    for (const r of rows) await syncSubscription(r.stripe_subscription_id);
+  }
+  console.warn(`[stripe] litige ${dispute.id} (${dispute.reason ?? "motif inconnu"}) sur le paiement ${ref}, compte ${userId ?? "inconnu"}`);
+  alertAdmins("paiement", dispute.id, new Error(`Paiement contesté auprès de la banque (${dispute.reason ?? "motif inconnu"}), compte ${userId ?? "inconnu"} : ${pack ? "crédits de la recharge repris" : "abonnement arrêté"}. Réponds au litige dans Stripe → Paiements → Litiges.`));
+}
+
 export interface StripeEvent {
   id: string;
   type: string;
@@ -769,6 +841,12 @@ export async function handleEvent(event: StripeEvent) {
     case "customer.subscription.paused":
     case "customer.subscription.resumed":
       await syncSubscription(String(obj.id));
+      break;
+    case "charge.refunded":
+      await onRefund(obj as unknown as Charge);
+      break;
+    case "charge.dispute.created":
+      await onDispute(obj as unknown as Dispute);
       break;
   }
 }
