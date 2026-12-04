@@ -19,7 +19,8 @@ import { RenameBacktest, RenameButton } from "./rename-backtest";
 import { Welcome } from "./welcome";
 import { ConnectAiPanel } from "./connect-ai";
 
-const AI_BUTTON = "inline-block rounded-md border border-white/25 bg-bg/70 px-4 py-2 text-sm font-medium backdrop-blur hover:border-accent";
+/** Outlined in both themes: a white edge on a light page would vanish. */
+const AI_BUTTON = "inline-block rounded-md border border-line bg-panel/90 px-4 py-2 text-sm font-medium shadow-sm backdrop-blur hover:border-accent";
 
 interface Me {
   usage: { plan: { id: string; label: string; backtestsPerMonth: number; aiPerMonth: number }; backtests: number; ai: number; resetsAt: string } | null;
