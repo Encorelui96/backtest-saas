@@ -13,6 +13,10 @@ const CHANGES: { month: string; items: { title: string; text: string }[] }[] = [
     month: "Décembre 2026",
     items: [
       {
+        title: "Ton IA te guide avant de lancer tes backtests",
+        text: "Connectée à Backtest Lab, ton IA commence par quelques questions (marchés, indicateurs, période), te fait décrire ta stratégie avec tes mots, puis te montre ce qui sera testé : règles, stop, objectif, frais. Rien ne se lance sans ton oui. La même stratégie peut partir sur plusieurs marchés d'un coup, et ton IA compare les résultats.",
+      },
+      {
         title: "Connecte ton IA à Backtest Lab (MCP)",
         text: "Dès l'offre Trader, le bouton « Connecter Claude / ChatGPT » de l'accueil ajoute Backtest Lab à Claude en un clic ; pour ChatGPT et les autres IA, l'adresse se copie. Autorise-la, puis demande-lui de lancer tes backtests et d'en lire les résultats. Chaque test compte dans ton quota du mois.",
       },
