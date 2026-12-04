@@ -50,3 +50,9 @@ export function pageCsp(nonce: string, dev = process.env.NODE_ENV !== "productio
 
 /** For the API's answers: data only, nothing to show or run. */
 export const API_CSP = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+
+/**
+ * One line of log, whatever a visitor sent: control characters (line breaks included) become spaces and
+ * the text is cut, so a forged report can't write false lines in the server's log.
+ */
+export const oneLine = (s: string, max: number) => s.replace(/\p{Cc}|\u2028|\u2029/gu, " ").slice(0, max);

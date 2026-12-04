@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { API_CSP, newNonce, pageCsp } from "../csp";
+import { API_CSP, newNonce, oneLine, pageCsp } from "../csp";
 
 describe("Content Security Policy", () => {
   it("draws a new, unguessable nonce for every page", () => {
@@ -25,5 +25,10 @@ describe("Content Security Policy", () => {
 
   it("gives the API nothing to run", () => {
     expect(API_CSP).toContain("default-src 'none'");
+  });
+
+  it("keeps a forged report on one line of log", () => {
+    expect(oneLine("script-src\n[stripe] paiement reçu\r\u2028x", 60)).toBe("script-src [stripe] paiement reçu  x");
+    expect(oneLine("a".repeat(500), 60)).toHaveLength(60);
   });
 });
