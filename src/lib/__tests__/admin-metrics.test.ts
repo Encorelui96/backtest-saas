@@ -66,7 +66,7 @@ describe("quotaPressure", () => {
 });
 
 describe("latestSignups", () => {
-  const signup = (email: string, daysAgo: number) => ({ email, emailVerified: true, createdAt: NOW - daysAgo * DAY, plan: "free" as const, backtests: 0, lastActivity: null });
+  const signup = (email: string, daysAgo: number) => ({ email, emailVerified: true, createdAt: NOW - daysAgo * DAY, plan: "free" as const, backtests: 0, lastActivity: null, source: null });
 
   it("lists the newest accounts first and caps the list", () => {
     const rows = [signup("old@x.fr", 30), signup("new@x.fr", 1), signup("mid@x.fr", 10)];

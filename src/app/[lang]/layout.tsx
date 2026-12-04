@@ -6,6 +6,7 @@ import { notFound } from "next/navigation";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Nav, NavFallback } from "@/components/nav";
 import { NativeApp } from "@/components/native-app";
+import { CampaignSourceTracker } from "@/components/campaign-source";
 import { APP_MODE_SCRIPT } from "@/lib/app-mode";
 import { SIGNED_IN_SCRIPT } from "@/lib/signed-in-hint";
 import { THEME_SCRIPT } from "@/lib/theme";
@@ -75,6 +76,7 @@ export default async function RootLayout({ children, params }: LayoutProps<"/[la
             </div>
           )}
           <NativeApp />
+          <CampaignSourceTracker />
           {/* "app-chrome": the site's bars and footer, which the trading journal hides (globals.css). */}
           <div className="app-chrome contents">
             <Suspense fallback={<NavFallback />}>

@@ -5,7 +5,7 @@ import { tr } from "@/lib/i18n";
 import { formatLocale } from "@/lib/client/format";
 import { useT } from "@/lib/client/i18n";
 import { useEffect, useState } from "react";
-import type { AdminMetrics, Ratio, Signup } from "@/lib/admin-metrics";
+import type { AdminMetrics, Ratio, Signup, SourceLine } from "@/lib/admin-metrics";
 import { PACKS, PACK_BY_ID, PLANS, euros, type PackId, type PlanId } from "@/lib/plans";
 import { api } from "@/lib/client/api";
 import { Alert, Card, Stat } from "./ui";
@@ -61,6 +61,7 @@ export function AdminDashboard() {
       </Card>
 
       <Signups signups={m.signups} total={f.users} />
+      <Sources lines={m.sources} />
 
       <Card title={tl("Rétention : les activés reviennent-ils ?")}>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -212,6 +213,7 @@ function Signups({ signups, total }: { signups: Signup[]; total: number }) {
                   <td className="max-w-[14rem] py-1.5 pr-3">
                     <div className="truncate">{s.email}</div>
                     {!s.emailVerified && <div className="text-[11px] text-muted">{tl("e-mail non vérifié")}</div>}
+                    {s.source && <div className="truncate text-[11px] text-muted">{tl("via {0}", [s.source])}</div>}
                   </td>
                   <td className="whitespace-nowrap py-1.5 pr-3">{day(s.createdAt)}</td>
                   <td className="whitespace-nowrap py-1.5 pr-3">{tl(PLANS[s.plan]?.label ?? s.plan)}</td>
@@ -222,6 +224,42 @@ function Signups({ signups, total }: { signups: Signup[]; total: number }) {
             </tbody>
           </table>
           {total > signups.length && <p className="mt-2 text-xs text-muted">{tl("Les {0} inscriptions les plus récentes sur {1}.", [signups.length, total])}</p>}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Sign-ups per campaign (the utm_ labels of the link they arrived by): who signs up, who tests, who pays. */
+function Sources({ lines }: { lines: SourceLine[] }) {
+  const tl = useT();
+  return (
+    <Card title={tl("Provenance des inscriptions")}>
+      {lines.every((l) => l.source === null) ? (
+        <p className="text-sm text-muted">{tl("Aucune inscription venue d'une campagne pour l'instant. Les liens des pubs portent utm_source (par exemple ?utm_source=google&utm_medium=cpc).")}</p>
+      ) : null}
+      {lines.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="num w-full text-sm">
+            <thead className="text-xs text-muted">
+              <tr className="text-left">
+                <th className="font-normal">{tl("Campagne")}</th>
+                <th className="text-right font-normal">{tl("Inscrits")}</th>
+                <th className="whitespace-nowrap text-right font-normal">{tl("Ont lancé un test")}</th>
+                <th className="text-right font-normal">{tl("Payants")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((l) => (
+                <tr key={l.source ?? ""} className="border-t border-line/50">
+                  <td className="max-w-[16rem] truncate py-1.5 pr-3">{l.source ?? tl("Directe ou inconnue")}</td>
+                  <td className="py-1.5 text-right">{l.signups}</td>
+                  <td className="py-1.5 text-right">{l.activated}</td>
+                  <td className="py-1.5 text-right">{l.paid}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </Card>
