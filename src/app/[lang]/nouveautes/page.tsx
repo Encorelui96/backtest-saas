@@ -13,6 +13,10 @@ const CHANGES: { month: string; items: { title: string; text: string }[] }[] = [
     month: "Décembre 2026",
     items: [
       {
+        title: "Connecte ton IA à Backtest Lab (MCP)",
+        text: "Dès l'offre Trader, Mon compte donne l'adresse d'un serveur MCP : ajoute-la comme connecteur dans Claude, ChatGPT ou une autre IA, autorise-la, puis demande-lui de lancer tes backtests et d'en lire les résultats. Chaque test compte dans ton quota du mois.",
+      },
+      {
         title: "Nouvelle vidéo : le MACD",
         text: "Dans Apprendre, sous le MACD : le croisement 12/26/9 testé sur 5 ans et 4 marchés (Bitcoin, euro-dollar, or, Nasdaq), avec les vrais frais.",
       },
