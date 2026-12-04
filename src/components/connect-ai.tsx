@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useT } from "@/lib/client/i18n";
 import { api } from "@/lib/client/api";
-import { CHATGPT_CONNECTORS, claudeLink } from "@/lib/mcp-links";
+import { CHATGPT_PLUGINS, claudeLink } from "@/lib/mcp-links";
 import { Alert, Button, Card } from "./ui";
 
 const APP_BUTTON = "inline-flex items-center justify-center rounded-md px-3 py-2.5 text-sm font-semibold text-white hover:brightness-110";
@@ -13,13 +13,15 @@ const CLAUDE_COLOUR = "#D97757";
 const CHATGPT_COLOUR = "#000000";
 
 /**
- * The ways to connect an AI to the account through the MCP server: one click for Claude, ChatGPT's connectors page
- * with the address copied (it has no prefilled link), and the address to copy for the others.
+ * The ways to connect an AI to the account through the MCP server: one click for Claude, the steps for ChatGPT with
+ * the address copied (it has no prefilled link), and the address to copy for the others.
  */
 export function ConnectAiOptions({ url }: { url: string }) {
   const tl = useT();
   const [copied, setCopied] = useState<"address" | "chatgpt" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [guide, setGuide] = useState(false);
+  const [touch, setTouch] = useState(false);
 
   const copy = async (what: "address" | "chatgpt") => {
     setError(null);
@@ -33,11 +35,11 @@ export function ConnectAiOptions({ url }: { url: string }) {
     }
   };
 
+  /** ChatGPT has no prefilled link: the address is copied and the steps show here, before the user leaves for its Plugins page. */
   const chatgpt = async () => {
-    // The tab opens first: a browser lets a click open a window, not a promise resolved later.
-    const tab = window.open(CHATGPT_CONNECTORS, "_blank", "noopener,noreferrer");
+    setGuide(true);
+    setTouch(window.matchMedia("(pointer: coarse)").matches);
     await copy("chatgpt");
-    if (!tab) window.location.assign(CHATGPT_CONNECTORS);
   };
 
   return (
@@ -49,9 +51,23 @@ export function ConnectAiOptions({ url }: { url: string }) {
         <button type="button" onClick={chatgpt} className={`${APP_BUTTON} border border-white/20`} style={{ background: CHATGPT_COLOUR }}>
           ChatGPT</button>
       </div>
-      {copied === "chatgpt" && (
-        <Alert tone="info">
-          {tl("Adresse copiée. Dans ChatGPT, crée une application avec cette adresse (il faut y activer le mode développeur, réservé à ses offres payantes), puis autorise Backtest Lab.")}</Alert>
+      {guide && (
+        <div className="rounded-md border border-line p-3 text-sm">
+          <p className="font-medium">{tl("Ajouter Backtest Lab à ChatGPT")}</p>
+          {touch && <p className="mt-1 text-warn">{tl("Sur téléphone, ChatGPT n'affiche pas cet ajout : fais-le depuis un ordinateur, sur chatgpt.com.")}</p>}
+          <ol className="mt-2 list-decimal space-y-1 pl-5">
+            <li>{tl("Ouvre la page Plugins de ChatGPT avec le bouton ci-dessous.")}</li>
+            <li>{tl("Clique sur « + » en haut à droite, puis « Ajouter un serveur MCP personnalisé » (Add custom MCP server).")}</li>
+            <li>{tl("Nom : Backtest Lab. Adresse : colle celle qui vient d'être copiée. Authentification : OAuth.")}</li>
+            <li>{tl("Accepte l'avertissement et crée le plugin, puis clique sur « Autoriser » sur la page Backtest Lab qui s'ouvre.")}</li>
+          </ol>
+          <p className="mt-2 text-xs text-muted">{tl("Pas de « + » ? Dans ChatGPT, Paramètres → Sécurité et connexion : active le mode développeur, puis reviens sur Plugins.")}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <a href={CHATGPT_PLUGINS} target="_blank" rel="noopener noreferrer" className={`${APP_BUTTON} border border-white/20`} style={{ background: CHATGPT_COLOUR }}>
+              {tl("Ouvrir les Plugins de ChatGPT →")}</a>
+            {copied === "chatgpt" && <span className="text-xs text-muted">{tl("Adresse copiée.")}</span>}
+          </div>
+        </div>
       )}
       <div>
         <p className="mb-1 text-xs text-muted">{tl("Une autre IA (Le Chat, Cursor, VS Code, Claude Code…) : copie l'adresse dans ses connecteurs MCP.")}</p>
