@@ -19,4 +19,8 @@ describe("sign-in errors", () => {
   it("points to the password when the address already has an account", () => {
     expect(linkError("account_not_linked")).toMatch(/mot de passe/);
   });
+
+  it("sends an account with the 6-digit code to its password", () => {
+    expect(linkError("two_factor_required")).toMatch(/code à 6 chiffres.*mot de passe/);
+  });
 });

@@ -117,7 +117,7 @@ export function TwoFactorCard({ enabled, hasPassword, isAdmin, onChange }: { ena
       <div className="flex flex-col gap-3 text-sm">
         {step === "off" && (
           <>
-            <p className="text-muted">{tl("Après ton mot de passe, le site demande un code à 6 chiffres donné par une application d'authentification sur ton téléphone. Un mot de passe volé ne suffit plus pour entrer.")}</p>
+            <p className="text-muted">{tl("Après ton mot de passe, le site demande un code à 6 chiffres donné par une application d'authentification sur ton téléphone. Un mot de passe volé ne suffit plus pour entrer, et la connexion par lien e-mail est fermée : une boîte mail piratée ne suffit plus non plus.")}</p>
             {isAdmin && <Alert tone="warn">{tl("Ce compte est administrateur : active la double authentification.")}</Alert>}
             {hasPassword ? (
               <Button className="self-start" onClick={() => setStep("password")}>
@@ -198,7 +198,7 @@ export function TwoFactorCard({ enabled, hasPassword, isAdmin, onChange }: { ena
 
         {step === "on" && (
           <>
-            <p>{tl("Activée : la connexion par mot de passe demande un code de ton application d'authentification.")}</p>
+            <p>{tl("Activée : la connexion par mot de passe demande un code de ton application d'authentification, et la connexion par lien e-mail est fermée. La connexion avec Google reste ouverte : elle dépend de la sécurité de ton compte Google.")}</p>
             <Button variant="ghost" className="self-start" onClick={() => setStep("disable")}>
               {tl("Désactiver la double authentification")}
             </Button>
