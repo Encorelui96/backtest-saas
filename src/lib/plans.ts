@@ -49,6 +49,8 @@ export interface Plan {
   walkForward: boolean;
   /** Connecting an AI (Claude, ChatGPT…) to the account through the MCP server, to run and read backtests from it. */
   mcp: boolean;
+  /** Backtests an AI can prepare and launch in one go (one "yes" from the user); they still count one by one in the month's quota. */
+  mcpBatch: number;
 }
 
 export const PLANS: Record<PlanId, Plan> = {
@@ -73,6 +75,7 @@ export const PLANS: Record<PlanId, Plan> = {
     journalImages: 20,
     walkForward: false,
     mcp: false,
+    mcpBatch: 0,
   },
   trader: {
     id: "trader",
@@ -95,6 +98,7 @@ export const PLANS: Record<PlanId, Plan> = {
     journalImages: 750,
     walkForward: false,
     mcp: true,
+    mcpBatch: 20,
   },
   advanced: {
     id: "advanced",
@@ -117,6 +121,7 @@ export const PLANS: Record<PlanId, Plan> = {
     journalImages: 2000,
     walkForward: false,
     mcp: true,
+    mcpBatch: 50,
   },
   pro: {
     id: "pro",
@@ -141,6 +146,7 @@ export const PLANS: Record<PlanId, Plan> = {
     journalImages: 5000,
     walkForward: true,
     mcp: true,
+    mcpBatch: 50,
   },
 };
 

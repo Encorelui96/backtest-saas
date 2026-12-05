@@ -93,6 +93,8 @@ export function ConnectAiOptions({ url }: { url: string }) {
       </div>
       <p className="text-xs text-muted">
         {tl("Ton IA ouvre ensuite une page Backtest Lab : clique sur « Autoriser ». Chaque backtest lancé par ton IA compte dans ton quota du mois.")}</p>
+      <p className="text-xs text-muted">
+        {tl("Ensuite, écris-lui simplement « Teste ma stratégie avec Backtest Lab » : elle te pose quelques questions, te résume ce qui sera testé, et ne lance rien sans ton oui.")}</p>
       {error && <Alert tone="error">{error}</Alert>}
     </div>
   );

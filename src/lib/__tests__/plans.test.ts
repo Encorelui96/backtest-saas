@@ -98,3 +98,14 @@ describe("history limit", () => {
     expect(Date.parse(`${start}T00:00:00Z`) >= (earliestStart(PLANS.free, NOW) as number)).toBe(true);
   });
 });
+
+describe("AI connection (MCP)", () => {
+  it("opens from Trader, with more tests in one launch on the higher plans", () => {
+    expect(PLANS.free.mcp).toBe(false);
+    expect(PLANS.free.mcpBatch).toBe(0);
+    expect([PLANS.trader, PLANS.advanced, PLANS.pro].map((p) => p.mcp)).toEqual([true, true, true]);
+    expect([PLANS.trader, PLANS.advanced, PLANS.pro].map((p) => p.mcpBatch)).toEqual([20, 50, 50]);
+    // One launch never asks for more than the month allows.
+    for (const p of [PLANS.trader, PLANS.advanced, PLANS.pro]) expect(p.mcpBatch).toBeLessThanOrEqual(p.backtestsPerMonth);
+  });
+});

@@ -149,25 +149,33 @@ export function checkIndicators(plan: Plan, strategy: Pick<Strategy, "direction"
 }
 
 /**
+ * Throws when the plan can't run this test whatever the moment: its timeframe, its indicators, how far back it
+ * starts. The checks that depend on the moment (tests already running, the month's quota) are in checkBacktestAllowed.
+ */
+export function checkPlanLimits(plan: Plan, strategy: Strategy, start?: number) {
+  const interval = strategy.interval;
+  if (INTERVAL_MS[interval] < INTERVAL_MS[plan.minInterval]) {
+    throw new QuotaError("L'offre {0:t} teste à partir de l'unité {1}. Passe à l'offre Trader pour le scalp en {2}.", [plan.label, plan.minInterval, interval], {
+      plain: "L'offre {0:t} teste à partir de l'unité {1}.",
+    });
+  }
+  checkIndicators(plan, strategy);
+  const earliest = earliestStart(plan);
+  if (start !== undefined && earliest !== null && start < earliest) {
+    throw new QuotaError("L'offre {0:t} teste les {1} derniers mois. Passe à l'offre Trader pour tout l'historique.", [plan.label, historyMonths(plan)], {
+      plain: "L'offre {0:t} teste les {1} derniers mois.",
+    });
+  }
+}
+
+/**
  * Throws a QuotaError with a message for the user when a new backtest isn't
  * allowed. Past the monthly quota, a recharge credit pays for it: `useCredit`
  * then tells the caller to record it with spendCredit once the job exists.
  */
 export async function checkBacktestAllowed(user: SessionUser, strategy: Strategy, run: Runner = query, start?: number): Promise<{ useCredit: boolean }> {
   const u = await usageOf(user, run);
-  const interval = strategy.interval;
-  if (INTERVAL_MS[interval] < INTERVAL_MS[u.plan.minInterval]) {
-    throw new QuotaError("L'offre {0:t} teste à partir de l'unité {1}. Passe à l'offre Trader pour le scalp en {2}.", [u.plan.label, u.plan.minInterval, interval], {
-      plain: "L'offre {0:t} teste à partir de l'unité {1}.",
-    });
-  }
-  checkIndicators(u.plan, strategy);
-  const earliest = earliestStart(u.plan);
-  if (start !== undefined && earliest !== null && start < earliest) {
-    throw new QuotaError("L'offre {0:t} teste les {1} derniers mois. Passe à l'offre Trader pour tout l'historique.", [u.plan.label, historyMonths(u.plan)], {
-      plain: "L'offre {0:t} teste les {1} derniers mois.",
-    });
-  }
+  checkPlanLimits(u.plan, strategy, start);
   if (u.activeJobs >= u.plan.concurrentJobs) {
     throw new QuotaError(u.activeJobs > 1 ? "{0} backtests sont déjà en cours : attends qu'ils se terminent." : "1 backtest est déjà en cours : attends qu'il se termine.", [u.activeJobs]);
   }
