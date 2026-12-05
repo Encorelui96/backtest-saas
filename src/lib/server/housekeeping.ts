@@ -12,6 +12,7 @@ import { query } from "./db";
  * - Finished jobs: 90 days. The monthly quota counts the current month's jobs,
  *   and the admin page the current month's, so nothing they read is touched.
  * - Telegram link codes: a day past their expiry.
+ * - The AI's plans (mcp_plans): past their end, a day for one never launched, 90 days for a batch (its page).
  */
 export const KEEP_BACKTESTS = 200;
 export const KEEP_JOBS_DAYS = 90;
@@ -20,6 +21,7 @@ export interface Purged {
   backtests: number;
   jobs: number;
   codes: number;
+  batches: number;
 }
 
 export async function purgeOld(): Promise<Purged> {
@@ -40,7 +42,8 @@ export async function purgeOld(): Promise<Purged> {
     [KEEP_JOBS_DAYS],
   );
   const codes = await query<{ code: string }>("DELETE FROM telegram_link_codes WHERE expires_at < now() - interval '1 day' RETURNING code");
-  return { backtests: backtests.length, jobs: jobs.length, codes: codes.length };
+  const batches = await query<{ id: string }>("DELETE FROM mcp_plans WHERE expires_at < now() RETURNING id");
+  return { backtests: backtests.length, jobs: jobs.length, codes: codes.length, batches: batches.length };
 }
 
 const EVERY_MS = 24 * 3_600_000;
@@ -52,7 +55,9 @@ export async function housekeepingTick(now = Date.now()) {
   last = now;
   try {
     const p = await purgeOld();
-    if (p.backtests || p.jobs || p.codes) console.log(`[ménage] ${p.backtests} rapport(s), ${p.jobs} tâche(s), ${p.codes} code(s) supprimé(s)`);
+    if (p.backtests || p.jobs || p.codes || p.batches) {
+      console.log(`[ménage] ${p.backtests} rapport(s), ${p.jobs} tâche(s), ${p.codes} code(s), ${p.batches} lot(s) d'IA supprimé(s)`);
+    }
   } catch (e) {
     console.error("[ménage] échec", e);
   }

@@ -20,8 +20,9 @@ interface Me {
   twoFactor: boolean;
   testEmails: boolean;
   journalEmails: boolean;
+  batchEmails?: boolean;
   usage: {
-    plan: { id: string; label: string; backtestsPerMonth: number; aiPerMonth: number; minInterval: string; historyDays: number | null; alerts: number };
+    plan: { id: string; label: string; backtestsPerMonth: number; aiPerMonth: number; minInterval: string; historyDays: number | null; alerts: number; mcp?: boolean };
     backtests: number;
     ai: number;
     resetsAt: string;
@@ -183,7 +184,8 @@ export function Account() {
       <McpCard />
       <NotificationsCard />
       <AlertsPanel />
-      <EmailsCard enabled={me.testEmails} journal={me.journalEmails} />
+      {/* The batch e-mail only for an account that can connect an AI (Trader and up). */}
+      <EmailsCard enabled={me.testEmails} journal={me.journalEmails} batch={me.usage?.plan.mcp ? (me.batchEmails ?? true) : null} />
       <PasswordCard hasPassword={me.hasPassword} onSet={() => setMe({ ...me, hasPassword: true })} />
       <TwoFactorCard enabled={me.twoFactor} hasPassword={me.hasPassword} isAdmin={me.isAdmin} onChange={(twoFactor) => setMe({ ...me, twoFactor })} />
       <DataCard hasPassword={me.hasPassword} />
@@ -200,11 +202,18 @@ export function Account() {
   );
 }
 
-/** The e-mails: the end of a long test, and the journal's Monday review. Their "Désactiver" link opens this card, which loads after the page. */
-function EmailsCard({ enabled, journal }: { enabled: boolean; journal: boolean }) {
+type EmailKind = "test" | "journal" | "batch";
+const EMAIL_ROUTES: Record<EmailKind, string> = { test: "/api/me/test-emails", journal: "/api/me/journal-emails", batch: "/api/me/batch-emails" };
+
+/**
+ * The e-mails: the end of a long test, the journal's Monday review, and the end of a batch an AI launched (null:
+ * not shown, the plan can't connect an AI). Their "Désactiver" link opens this card, which loads after the page.
+ */
+function EmailsCard({ enabled, journal, batch }: { enabled: boolean; journal: boolean; batch: boolean | null }) {
   const tl = useT();
   const [on, setOn] = useState(enabled);
   const [weekly, setWeekly] = useState(journal);
+  const [batches, setBatches] = useState(batch ?? true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -213,12 +222,12 @@ function EmailsCard({ enabled, journal }: { enabled: boolean; journal: boolean }
     if (window.location.hash === "#emails") card.current?.scrollIntoView();
   }, []);
 
-  const toggle = async (next: boolean, which: "test" | "journal" = "test") => {
+  const toggle = async (next: boolean, which: EmailKind = "test") => {
     setBusy(true);
     setError(null);
     try {
-      await api(which === "test" ? "/api/me/test-emails" : "/api/me/journal-emails", { json: { enabled: next } });
-      (which === "test" ? setOn : setWeekly)(next);
+      await api(EMAIL_ROUTES[which], { json: { enabled: next } });
+      ({ test: setOn, journal: setWeekly, batch: setBatches })[which](next);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -237,6 +246,12 @@ function EmailsCard({ enabled, journal }: { enabled: boolean; journal: boolean }
           <input type="checkbox" checked={weekly} disabled={busy} onChange={(e) => toggle(e.target.checked, "journal")} className="h-auto w-auto" />
           {tl("M'envoyer le bilan de ma semaine de trading le lundi matin (journal)")}
         </label>
+        {batch !== null && (
+          <label className="mt-2 flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={batches} disabled={busy} onChange={(e) => toggle(e.target.checked, "batch")} className="h-auto w-auto" />
+            {tl("Me prévenir à la fin de chaque lot lancé par mon IA")}
+          </label>
+        )}
         {error && (
           <div className="mt-2">
             <Alert tone="error">{error}</Alert>

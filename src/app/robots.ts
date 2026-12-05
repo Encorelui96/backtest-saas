@@ -6,7 +6,7 @@ export default function robots(): MetadataRoute.Robots {
   // The trial copy stays out of search engines: its pages would compete with backtestlab.fr's.
   if (IS_PREPROD) return { rules: { userAgent: "*", disallow: "/" } };
   return {
-    rules: { userAgent: "*", allow: "/", disallow: ["/api/", ...["", "/en"].flatMap((p) => ["/admin", "/compte", "/connexion", "/strategies/", "/backtests/", "/live", "/journal", "/autoriser-ia"].map((x) => p + x))] },
+    rules: { userAgent: "*", allow: "/", disallow: ["/api/", ...["", "/en"].flatMap((p) => ["/admin", "/compte", "/connexion", "/strategies/", "/backtests/", "/lots/", "/live", "/journal", "/autoriser-ia"].map((x) => p + x))] },
     sitemap: `${SITE_URL}/sitemap.xml`,
   };
 }

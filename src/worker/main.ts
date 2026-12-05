@@ -3,6 +3,7 @@ import { UserError, computeBacktest, saveBacktest } from "../lib/server/backtest
 import { notifyFailed, notifyFinished } from "../lib/server/backtest-notice";
 import { pool } from "../lib/server/db";
 import { housekeepingTick } from "../lib/server/housekeeping";
+import { advanceBatch, pumpBatches } from "../lib/server/mcp-batch";
 import { journalRemindersTick } from "../lib/server/journal-reminders";
 import { runWalkForwardJob } from "../lib/server/walk-forward";
 import { alertAdmins, watchMemory } from "../lib/server/admin-alert";
@@ -29,7 +30,17 @@ async function runBacktestJob(job: Job) {
   const { strategy, report, summary } = await computeBacktest(payload.strategy, payload.config, onProgress);
   const id = await saveBacktest(job.userId, payload.strategyId, strategy, payload.config, summary, report);
   await finishJob(job.id, id);
-  await notifyFinished(job, payload, id, summary);
+  // A test of an AI's batch sends nothing of its own: its batch moves on, and sends one e-mail at its end.
+  if (payload.batch) await moveBatch(payload.batch);
+  else await notifyFinished(job, payload, id, summary);
+}
+
+/** Queues the next tests of the batch and, if that was its last, sends its e-mail; a failure here never fails the test. */
+async function moveBatch(id: string) {
+  await advanceBatch(id).catch((e) => {
+    console.error(`[worker] lot ${id} bloqué`, e);
+    alertAdmins("worker", `lot ${id}`, e);
+  });
 }
 
 /** A walk-forward of a stored backtest (Pro plan): no e-mail at the end, the report's page follows it. */
@@ -46,6 +57,8 @@ async function runWalkForward(job: Job) {
 async function loop() {
   console.log("[worker] prêt");
   while (!stopping) {
+    // The AI's batches move on even when the queue never empties (every 30 s at most).
+    await pumpBatches().catch((e) => console.error("[worker] lots", e));
     const job = await claimNext().catch((e) => {
       console.error("[worker] file inaccessible", e);
       alertAdmins("worker", "file", e);
@@ -75,7 +88,8 @@ async function loop() {
       if (!(e instanceof UserError)) alertAdmins("worker", ref, e);
       await failJob(job.id, JSON.stringify(error)).catch(() => {});
       const payload = BacktestPayload.safeParse(job.payload);
-      if (payload.success) await notifyFailed(job, payload.data, error);
+      if (payload.success && payload.data.batch) await moveBatch(payload.data.batch);
+      else if (payload.success) await notifyFailed(job, payload.data, error);
     }
   }
 }
