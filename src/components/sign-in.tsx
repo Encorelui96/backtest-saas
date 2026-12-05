@@ -9,6 +9,7 @@ import { linkError } from "@/lib/sign-in-error";
 import { authClient } from "@/lib/client/auth-client";
 import { api } from "@/lib/client/api";
 import { EDITOR } from "@/lib/legal";
+import { inAppBrowserOf, type InAppBrowser } from "@/lib/in-app-browser";
 import { Alert, Button, Card, Field } from "./ui";
 
 /** Only same-site paths, so the sign-in page can't be used to bounce visitors elsewhere. */
@@ -82,6 +83,8 @@ export function SignIn() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(linkError(params.get("error")));
   const [google, setGoogle] = useState(false);
+  // Opened from TikTok, Instagram or Facebook: Google refuses to sign in inside their browser (in-app-browser.ts).
+  const [inApp, setInApp] = useState<InAppBrowser | null>(null);
   const [emailLinks, setEmailLinks] = useState(false);
   const [sent, setSent] = useState<Sent | null>(null);
   // The second step of a password sign-in, for accounts with two-factor authentication on.
@@ -91,6 +94,7 @@ export function SignIn() {
   const [trust, setTrust] = useState(false);
 
   useEffect(() => {
+    setInApp(inAppBrowserOf(navigator.userAgent));
     api<{ googleEnabled: boolean; emailLinksEnabled: boolean }>("/api/me")
       .then((m) => {
         setGoogle(m.googleEnabled);
@@ -293,9 +297,14 @@ export function SignIn() {
               <Button type="button" variant="ghost" className="web-only" disabled={busy || !email} onClick={sendLink}>
                 {tl("Recevoir un lien par e-mail")}</Button>
             )}
-            {google && (
+            {google && !inApp && (
               <Button type="button" variant="light" className="web-only" onClick={() => authClient.signIn.social({ provider: "google", callbackURL: back, errorCallbackURL: signInPage })}>
                 {tl("Continuer avec Google")}</Button>
+            )}
+            {google && inApp && (
+              <p className="web-only rounded-md border border-line px-3 py-2 text-center text-xs text-muted">
+                {tl("Pour te connecter avec Google, ouvre cette page dans ton navigateur : touche ⋯ en haut à droite, puis « Ouvrir dans le navigateur ».")}
+              </p>
             )}
           </form>
         )}

@@ -2654,4 +2654,5 @@ export const EN: Record<string, string> = {
   "D'ici là, ton compte reste ouvert et tu peux annuler la suppression. Elle ne remet pas à zéro ton quota du mois.": "Until then, your account stays open and you can cancel the deletion. It doesn't reset your monthly quota.",
   "Envoi…": "Sending…",
   "5 décembre 2026": "December 5, 2026",
+  "Pour te connecter avec Google, ouvre cette page dans ton navigateur : touche ⋯ en haut à droite, puis « Ouvrir dans le navigateur ».": "To sign in with Google, open this page in your browser: tap ⋯ at the top right, then “Open in browser”.",
 };
