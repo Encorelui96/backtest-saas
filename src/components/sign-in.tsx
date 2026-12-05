@@ -94,9 +94,10 @@ export function SignIn() {
   const [trust, setTrust] = useState(false);
 
   useEffect(() => {
-    setInApp(inAppBrowserOf(navigator.userAgent));
     api<{ googleEnabled: boolean; emailLinksEnabled: boolean }>("/api/me")
       .then((m) => {
+        // Read with the Google setting, so the button and the advice show together.
+        setInApp(inAppBrowserOf(navigator.userAgent));
         setGoogle(m.googleEnabled);
         setEmailLinks(m.emailLinksEnabled);
       })
