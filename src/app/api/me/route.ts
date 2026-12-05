@@ -4,6 +4,7 @@ import { query } from "@/lib/server/db";
 import { isAdmin, usageOf } from "@/lib/server/quotas";
 import { handle } from "@/lib/server/http";
 import { billingOpenFor, liveMode, stripeEnabled, subscriptionOf } from "@/lib/server/stripe";
+import { deletionOf } from "@/lib/server/account-deletion";
 
 export async function GET(req: Request) {
   await connection();
@@ -30,6 +31,8 @@ export async function GET(req: Request) {
       testEmails: settings[0]?.test_emails ?? true,
       journalEmails: settings[0]?.journal_emails ?? true,
       batchEmails: settings[0]?.batch_emails ?? true,
+      // « Supprimer mon compte » asked: the date the account goes (account-deletion.ts).
+      deletionAt: user ? ((await deletionOf(user.id))?.toISOString() ?? null) : null,
       googleEnabled,
       emailLinksEnabled,
       // Online payment: whether this account can pay, in test mode (administrators only), whether it is open to everyone

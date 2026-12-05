@@ -7,6 +7,7 @@ import { api } from "@/lib/client/api";
 import { authClient } from "@/lib/client/auth-client";
 import { setSignedInHint } from "@/lib/signed-in-hint";
 import { SOCIAL_LINKS } from "@/lib/social";
+import { deletionDay } from "@/lib/deletion-email";
 import { Alert, Button, Card, Field } from "./ui";
 import { AlertsPanel } from "./alerts-panel";
 import { NotificationsCard } from "./notifications-card";
@@ -21,6 +22,7 @@ interface Me {
   testEmails: boolean;
   journalEmails: boolean;
   batchEmails?: boolean;
+  deletionAt?: string | null;
   usage: {
     plan: { id: string; label: string; backtestsPerMonth: number; aiPerMonth: number; minInterval: string; historyDays: number | null; alerts: number; mcp?: boolean };
     backtests: number;
@@ -188,7 +190,7 @@ export function Account() {
       <EmailsCard enabled={me.testEmails} journal={me.journalEmails} batch={me.usage?.plan.mcp ? (me.batchEmails ?? true) : null} />
       <PasswordCard hasPassword={me.hasPassword} onSet={() => setMe({ ...me, hasPassword: true })} />
       <TwoFactorCard enabled={me.twoFactor} hasPassword={me.hasPassword} isAdmin={me.isAdmin} onChange={(twoFactor) => setMe({ ...me, twoFactor })} />
-      <DataCard hasPassword={me.hasPassword} />
+      <DataCard hasPassword={me.hasPassword} deletionAt={me.deletionAt ?? null} />
       <Button
         variant="ghost"
         onClick={async () => {
@@ -262,82 +264,114 @@ function EmailsCard({ enabled, journal, batch }: { enabled: boolean; journal: bo
   );
 }
 
-/** Personal data rights: a copy of everything stored, and deleting the account for good. */
-function DataCard({ hasPassword }: { hasPassword: boolean }) {
+/**
+ * Personal data rights: a copy of everything stored, and deleting the account. The deletion is scheduled, not
+ * immediate (account-deletion.ts): at the end of the subscription or 30 days at most, cancellable until then.
+ */
+function DataCard({ hasPassword, deletionAt }: { hasPassword: boolean; deletionAt: string | null }) {
   const tl = useT();
   const lang = useLang();
+  const [scheduled, setScheduled] = useState(deletionAt);
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");
   const [word, setWord] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const card = useRef<HTMLDivElement>(null);
+
+  // The deletion e-mail's button opens Mon compte on this card.
+  useEffect(() => {
+    if (window.location.hash === "#donnees") card.current?.scrollIntoView();
+  }, []);
 
   const remove = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setBusy(true);
     try {
-      const { error } = await authClient.deleteUser(hasPassword ? { password } : {});
-      if (error) {
-        throw new Error(
-          error.code === "INVALID_PASSWORD"
-            ? tl("Mot de passe incorrect.")
-            : error.code === "SESSION_EXPIRED"
-              ? tl("Par sécurité, déconnecte-toi puis reconnecte-toi avant de supprimer ton compte.")
-              : error.code === "SUBSCRIPTION_NOT_STOPPED"
-                ? tl("Ton abonnement n'a pas pu être arrêté, ton compte n'est donc pas supprimé. Réessaie dans un moment, ou résilie d'abord l'abonnement avec « Gérer mon abonnement ».")
-                : tl("Suppression impossible. Réessaie."),
-        );
-      }
-      // A full reload: the cached session would otherwise show the dashboard, whose calls bounce to the sign-in page.
-      window.location.assign(lang === "en" ? "/en" : "/");
+      const r = await api<{ deleteAt: string }>("/api/me/deletion", { json: hasPassword ? { password } : {} });
+      setScheduled(r.deleteAt);
+      setOpen(false);
+      setPassword("");
+      setWord("");
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const undo = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await api("/api/me/deletion", { method: "DELETE" });
+      setScheduled(null);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
       setBusy(false);
     }
   };
 
   return (
-    <Card title={tl("Mes données")}>
-      <div className="flex flex-col gap-3 text-sm">
-        <p className="text-muted">
-          {tl("Tu peux récupérer à tout moment une copie de ce que Backtest Lab garde sur toi : compte, stratégies, résultats des backtests, journal de trading, connexions. Le détail est dans la")}{" "}
-          <Link href="/confidentialite" className="underline hover:text-fg">
-            {tl("politique de confidentialité")}</Link>
-          .
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <a href="/api/me/export" download className="rounded-md border border-line px-3 py-1.5 font-medium hover:bg-panel-2">
-            {tl("Télécharger mes données")}</a>
-          {!open && (
-            <Button variant="danger" onClick={() => setOpen(true)}>
-              {tl("Supprimer mon compte")}</Button>
-          )}
-        </div>
-        {open && (
-          <form onSubmit={remove} className="flex flex-col gap-3 rounded-md border border-down/40 p-3">
-            <p>
-              {tl("Ton compte, tes stratégies et tous tes backtests seront ")}<strong>{tl("effacés définitivement")}</strong>{tl(". Cette action ne peut pas être annulée.")}</p>
-            {hasPassword && (
-              <Field label={tl("Ton mot de passe")}>
-                <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-              </Field>
-            )}
-            <Field label={tl("Écris SUPPRIMER pour confirmer")}>
-              <input value={word} onChange={(e) => setWord(e.target.value)} autoComplete="off" />
-            </Field>
-            {error && <Alert tone="error">{error}</Alert>}
-            <div className="flex gap-2">
-              <Button type="submit" variant="danger" disabled={busy || word.trim().toUpperCase() !== "SUPPRIMER" || (hasPassword && !password)}>
-                {busy ? "Suppression…" : tl("Supprimer définitivement")}
-              </Button>
-              <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-                {tl("Annuler")}</Button>
+    <div ref={card} id="donnees" className="scroll-mt-20">
+      <Card title={tl("Mes données")}>
+        <div className="flex flex-col gap-3 text-sm">
+          <p className="text-muted">
+            {tl("Tu peux récupérer à tout moment une copie de ce que Backtest Lab garde sur toi : compte, stratégies, résultats des backtests, journal de trading, connexions. Le détail est dans la")}{" "}
+            <Link href="/confidentialite" className="underline hover:text-fg">
+              {tl("politique de confidentialité")}</Link>
+            .
+          </p>
+          {scheduled && (
+            <div className="flex flex-col gap-2 rounded-md border border-down/40 p-3">
+              <p>
+                <strong>{tl("Suppression de ton compte prévue le {0}", [deletionDay(new Date(scheduled), lang)])}</strong>
+              </p>
+              <p className="text-muted">{tl("À cette date, ton compte et toutes ses données seront effacés automatiquement. D'ici là, ton compte reste ouvert.")}</p>
+              <div>
+                <Button onClick={undo} disabled={busy}>
+                  {tl("Annuler la suppression")}</Button>
+              </div>
             </div>
-          </form>
-        )}
-      </div>
-    </Card>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <a href="/api/me/export" download className="rounded-md border border-line px-3 py-1.5 font-medium hover:bg-panel-2">
+              {tl("Télécharger mes données")}</a>
+            {!open && !scheduled && (
+              <Button variant="danger" onClick={() => setOpen(true)}>
+                {tl("Supprimer mon compte")}</Button>
+            )}
+          </div>
+          {open && !scheduled && (
+            <form onSubmit={remove} className="flex flex-col gap-3 rounded-md border border-down/40 p-3">
+              <p>
+                {tl("Ton compte, tes stratégies et tous tes backtests seront ")}<strong>{tl("effacés définitivement")}</strong>{" "}
+                {tl("à la fin de ton abonnement, ou dans 30 jours au plus.")}</p>
+              <p className="text-muted">
+                {tl("D'ici là, ton compte reste ouvert et tu peux annuler la suppression. Elle ne remet pas à zéro ton quota du mois.")}</p>
+              {hasPassword && (
+                <Field label={tl("Ton mot de passe")}>
+                  <input type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+                </Field>
+              )}
+              <Field label={tl("Écris SUPPRIMER pour confirmer")}>
+                <input value={word} onChange={(e) => setWord(e.target.value)} autoComplete="off" />
+              </Field>
+              <div className="flex gap-2">
+                <Button type="submit" variant="danger" disabled={busy || word.trim().toUpperCase() !== "SUPPRIMER" || (hasPassword && !password)}>
+                  {busy ? tl("Envoi…") : tl("Supprimer mon compte")}
+                </Button>
+                <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+                  {tl("Annuler")}</Button>
+              </div>
+            </form>
+          )}
+          {error && <Alert tone="error">{error}</Alert>}
+        </div>
+      </Card>
+    </div>
   );
 }
 

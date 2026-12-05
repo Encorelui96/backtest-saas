@@ -8,6 +8,7 @@ import { langOf, requestInApp } from "@/lib/server/lang";
 import { UserError } from "@/lib/server/errors";
 import { limitPerMinute } from "@/lib/server/rate-limit";
 import { billingOpenFor, createCheckout, promoRefusal, subscriptionOf, type Item } from "@/lib/server/stripe";
+import { deletionOf } from "@/lib/server/account-deletion";
 
 const Body = z.intersection(
   // The buyer ticked the terms of sale and asked for immediate access: the page refuses to pay otherwise.
@@ -44,6 +45,8 @@ export async function POST(req: Request) {
       const refusal = await promoRefusal(user.id, code, item);
       if (refusal) throw new UserError(refusal);
     }
+    // An account waiting for its deletion buys nothing: it would pay for an account about to go.
+    if (await deletionOf(user.id)) throw new UserError("La suppression de ton compte est prévue : annule-la d'abord dans Mon compte.");
     return Response.json({ url: await createCheckout(user, item, lang, Boolean(code)) });
   });
 }

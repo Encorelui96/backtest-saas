@@ -3,6 +3,7 @@ import { UserError, computeBacktest, saveBacktest } from "../lib/server/backtest
 import { notifyFailed, notifyFinished } from "../lib/server/backtest-notice";
 import { pool } from "../lib/server/db";
 import { housekeepingTick } from "../lib/server/housekeeping";
+import { accountDeletionTick } from "../lib/server/account-deletion";
 import { advanceBatch, pumpBatches } from "../lib/server/mcp-batch";
 import { journalRemindersTick } from "../lib/server/journal-reminders";
 import { runWalkForwardJob } from "../lib/server/walk-forward";
@@ -68,6 +69,8 @@ async function loop() {
     if (!job) {
       // Idle: the daily purge of old reports and jobs runs here, never while a test waits.
       await housekeepingTick();
+      // Accounts whose deletion date has come (« Supprimer mon compte »), within the hour.
+      await accountDeletionTick().catch((e) => console.error("[worker] suppressions de comptes", e));
       // The journal's Monday e-mail leaves from the alerts worker; a single worker ("all") sends it here.
       if (role === "all") await journalRemindersTick();
       await new Promise((r) => setTimeout(r, IDLE_MS));

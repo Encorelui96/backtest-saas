@@ -93,7 +93,8 @@ function French() {
 
       <Section title="10. Arrêter">
         <p>
-          Tu peux supprimer ton compte à tout moment dans <Link href="/compte">Mon compte</Link> : tout est effacé. Le détail est dans la{" "}
+          Tu peux supprimer ton compte à tout moment dans <Link href="/compte">Mon compte</Link> : il est supprimé à la fin de ton abonnement, ou 30 jours après ta
+          demande au plus, et tout est alors effacé ; d&apos;ici là, tu peux annuler la suppression. Le détail est dans la{" "}
           <Link href="/confidentialite">politique de confidentialité</Link>.
         </p>
       </Section>
@@ -122,7 +123,8 @@ function French() {
           inférieure, ou le passage au mois, commence à la fin de la période déjà payée. Pour résilier : « Résilier votre abonnement », puis « Confirmer la résiliation » ;
           un e-mail confirme la demande et la date de fin. La résiliation prend effet à la fin de la période déjà payée : l&apos;offre reste ouverte jusque-là, puis le
           compte repasse en Découverte sans perdre ses données. La période commencée n&apos;est pas remboursée, sauf rétractation (ci-dessous). Supprimer ton compte
-          arrête l&apos;abonnement immédiatement, sans remboursement de la période en cours.
+          arrête l&apos;abonnement sans renouvellement : à la fin de la période en cours si elle se termine dans les 30 jours, sinon 30 jours après la demande, sans
+          remboursement du reste de la période.
         </p>
         <p>
           <strong>Recharges.</strong> Des crédits de backtests ou de traductions par l&apos;IA, payés une fois et ajoutés au compte dès le paiement. Ils n&apos;expirent pas,
@@ -251,7 +253,8 @@ function English() {
 
       <Section title="10. Stopping">
         <p>
-          You can delete your account at any time in <Link href="/compte">My account</Link>: everything is erased. The details are in the{" "}
+          You can delete your account at any time in <Link href="/compte">My account</Link>: it is deleted at the end of your subscription, or 30 days after your
+          request at most, and everything is then erased; until then, you can cancel the deletion. The details are in the{" "}
           <Link href="/confidentialite">privacy policy</Link>.
         </p>
       </Section>
@@ -278,8 +281,8 @@ function English() {
           to yearly billing, applies at once: the difference for the days left is paid the same day, prorated. A lower plan, or moving to monthly billing, starts at the
           end of the period already paid. To cancel: “Cancel your subscription”, then “Confirm the cancellation”; an email confirms the request and the end date.
           Cancellation takes effect at the end of the period already paid: the plan stays open until then, then the account returns to Starter without losing its
-          data. The period started isn&apos;t refunded, except on withdrawal (below). Deleting your account stops the subscription at once, without a refund of the
-          current period.
+          data. The period started isn&apos;t refunded, except on withdrawal (below). Deleting your account stops the subscription without renewing: at the end of the current
+          period if it ends within 30 days, otherwise 30 days after the request, without a refund of the rest of the period.
         </p>
         <p>
           <strong>Recharges.</strong> Backtest or AI translation credits, paid once and added to the account as soon as the payment goes through. They don&apos;t expire,

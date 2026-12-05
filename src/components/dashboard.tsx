@@ -1,7 +1,7 @@
 "use client";
 
 import { tr } from "@/lib/i18n";
-import { Link, useRouter, useT } from "@/lib/client/i18n";
+import { Link, useLang, useRouter, useT } from "@/lib/client/i18n";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/client/api";
 import { stepSeen, welcomeDone } from "@/lib/client/preferences";
@@ -18,6 +18,7 @@ import { PmfSurvey } from "./pmf-survey";
 import { RenameBacktest, RenameButton } from "./rename-backtest";
 import { Welcome } from "./welcome";
 import { ConnectAiLabel, ConnectAiPanel } from "./connect-ai";
+import { deletionDay } from "@/lib/deletion-email";
 
 /** Outlined in both themes: a white edge on a light page would vanish. Same height as « Nouveau backtest ». */
 const AI_BUTTON = "inline-flex items-center justify-center gap-2 rounded-md border border-line bg-panel/90 px-4 py-2 text-sm font-medium shadow-sm backdrop-blur hover:border-accent";
@@ -25,6 +26,38 @@ const AI_BUTTON = "inline-flex items-center justify-center gap-2 rounded-md bord
 interface Me {
   usage: { plan: { id: string; label: string; backtestsPerMonth: number; aiPerMonth: number }; backtests: number; ai: number; resetsAt: string } | null;
   surveyAnswered: boolean;
+  deletionAt?: string | null;
+}
+
+/** « Supprimer mon compte » was asked: the date, and the way back (account-deletion.ts). */
+function DeletionBanner({ at }: { at: string }) {
+  const tl = useT();
+  const lang = useLang();
+  const [gone, setGone] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (gone) return null;
+  const undo = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api("/api/me/deletion", { method: "DELETE" });
+      setGone(true);
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-down/40 bg-down/10 px-3 py-2.5 text-sm">
+      <span className="flex-1">
+        {tl("Suppression de ton compte prévue le {0}", [deletionDay(new Date(at), lang)])}
+        {error && <span className="block text-down">{error}</span>}
+      </span>
+      <button type="button" onClick={undo} disabled={busy} className="font-medium text-accent hover:underline disabled:opacity-60">
+        {tl("Annuler la suppression")}</button>
+    </div>
+  );
 }
 
 /** From 80 % of a monthly quota: says how much is left and where the bigger offers are. */
@@ -214,6 +247,7 @@ export function Dashboard() {
 
       <TickerTape />
 
+      {me?.deletionAt && <DeletionBanner at={me.deletionAt} />}
       {me?.usage && <QuotaBanner usage={me.usage} />}
       {welcome && backtests !== null && backtests.length === 0 ? (
         <Welcome onDone={() => setWelcome(false)} />
