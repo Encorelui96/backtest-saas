@@ -13,6 +13,10 @@ const CHANGES: { month: string; items: { title: string; text: string }[] }[] = [
     month: "Décembre 2026",
     items: [
       {
+        title: "Nouvelle vidéo : les bandes de Bollinger",
+        text: "Dans Apprendre, sous les bandes de Bollinger : acheter sous la bande basse et revendre au retour à la moyenne, testé sur 5 ans et 4 marchés (Bitcoin, euro-dollar, or, Nasdaq), avec les vrais frais.",
+      },
+      {
         title: "Un seul e-mail à la fin d'un lot lancé par ton IA",
         text: "Quand ton IA lance un lot de backtests, il va au bout sur Backtest Lab, même si tu fermes la conversation. À la fin, un seul e-mail : les 10 meilleurs tests, classés par rendement ÷ baisse max, et un lien vers la page du lot avec tous les résultats. Ce mail se coupe dans Mon compte, rubrique E-mails.",
       },
