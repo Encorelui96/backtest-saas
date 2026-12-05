@@ -2,6 +2,8 @@ import { connection, type NextRequest } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/lib/server/auth";
 import { handle } from "@/lib/server/http";
+import { langOf } from "@/lib/server/lang";
+import { langOfTimeZone } from "@/lib/mcp-lang";
 import { checkAuthorizeRequest, issueCode, withParams } from "@/lib/server/oauth";
 import { planOf } from "@/lib/server/quotas";
 
@@ -28,7 +30,8 @@ export async function GET(req: NextRequest) {
   });
 }
 
-const Body = z.object({ params: z.record(z.string(), z.string()), approve: z.boolean() });
+/** timeZone: the browser's, which sets the language the AI will speak (mcp-lang.ts). */
+const Body = z.object({ params: z.record(z.string(), z.string()), approve: z.boolean(), timeZone: z.string().max(64).optional() });
 
 export async function POST(req: Request) {
   return handle(async () => {
@@ -41,6 +44,8 @@ export async function POST(req: Request) {
     if (!body.approve || !plan.mcp) {
       return Response.json({ redirect: withParams(r.redirectUri, { error: "access_denied", error_description: "The user didn't authorize the connection.", state: r.state }) });
     }
-    return Response.json({ redirect: await issueCode(user.id, r) });
+    // No time zone to read: the language of the page.
+    const lang = langOfTimeZone(body.timeZone) ?? langOf(req);
+    return Response.json({ redirect: await issueCode(user.id, r, lang) });
   });
 }

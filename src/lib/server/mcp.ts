@@ -2,8 +2,8 @@ import "server-only";
 import { z, ZodError } from "zod";
 import { defaultConfig, defaultStrategy, num, operand, StrategySchema, type BacktestConfig, type Strategy } from "../strategy/schema";
 import { isCrypto } from "../markets";
-import { LANGS, translate, translateText, type Lang } from "../i18n";
-import { CONFIRM_PROMPT, describeTest, guide } from "../mcp-guide";
+import { translate, translateText, type Lang } from "../i18n";
+import { CONFIRM_PROMPT, LANGUAGE_NAMES, describeTest, guide, languageRule } from "../mcp-guide";
 import { SITE_URL } from "../site";
 import type { SessionUser } from "./auth";
 import { getBacktest, validateBacktest, type StoredBacktest } from "./backtests";
@@ -31,11 +31,20 @@ const SERVER_INFO = { name: "backtestlab", title: "Backtest Lab", version: "1.1.
 
 const INSTRUCTIONS = [
   "Backtest Lab tests trading strategies on past market data with real trading costs.",
+  "LANGUAGE",
   "ALWAYS call the `start` tool first, the first time the user mentions Backtest Lab, a backtest or testing a trading strategy in a conversation, even when they only type its name: it is free and returns the welcome line to say, the few questions to ask and what the account can test.",
-  "Then follow this order. (1) Say the welcome line and ask the questions of `start`, as clickable choices when your app has them, else as one short numbered list; answering them launches nothing. (2) Recap the answers in two or three lines and ask the user to describe the strategy in their own words. (3) Ask only what is missing or unclear, until the strategy matches what they mean as closely as possible; never fill a gap with a silent guess. (4) Call prepare_backtests: it launches nothing and returns what would be tested, in plain words. (5) Show that summary and ask the user to confirm. Call launch_backtests only after a clear yes; any change means prepare_backtests again and a new yes.",
+  "Then follow this order. (1) Say the welcome line and ask the six questions of `start` in its two cards of three, card 1 then card 2, as clickable choices when your app has them, else as short numbered lists; answering them launches nothing. (2) Recap the answers in two or three lines and ask the user to describe the strategy in their own words. (3) Ask only what is missing or unclear, until the strategy matches what they mean as closely as possible; never fill a gap with a silent guess. (4) Call prepare_backtests: it launches nothing and returns what would be tested, in plain words. (5) Show that summary and ask the user to confirm. Call launch_backtests only after a clear yes; any change means prepare_backtests again and a new yes.",
   "Each backtest counts in the user's monthly quota (their Backtest Lab plan): never launch tests the user has not confirmed.",
   "Present results as a simulation on past data, never as investment advice or a promise of gains. Always mention the trade count, the costs and the max drawdown next to the return.",
-].join(" ");
+];
+
+/**
+ * The instructions for one connection: in the language set when the user authorized it (mcp-lang.ts), whatever
+ * language the AI's app or the user's messages are in. The texts for the user come in it from the tools too.
+ */
+export function instructionsFor(lang: Lang): string {
+  return INSTRUCTIONS.map((line) => (line === "LANGUAGE" ? languageRule(lang) : line)).join(" ");
+}
 
 /** Costs of the market when the AI gives none: the site's presets "Binance Spot" and "Courtier CFD" (strategy-editor.tsx). */
 export function marketCosts(symbol: string): Pick<BacktestConfig, "feePercent" | "spreadPercent" | "slippagePercent" | "fundingPercentPer8h"> {
@@ -66,9 +75,8 @@ const Costs = z
   .object({ feePercent: z.number().min(0).max(5), spreadPercent: z.number().min(0).max(5), slippagePercent: z.number().min(0).max(5), fundingPercentPer8h: z.number().min(-1).max(1) })
   .partial();
 
-const Language = z.enum(LANGS).optional().describe("The language you speak with the user: fr or en.");
-
-const StartArgs = z.object({ language: Language });
+/** No language to give: it is the connection's (instructionsFor). An old `language` argument is ignored. */
+const StartArgs = z.object({});
 
 const PrepareArgs = z.object({
   strategies: z.array(StrategySchema).min(1).max(50).describe("One complete strategy, or several variants of it to compare."),
@@ -77,7 +85,6 @@ const PrepareArgs = z.object({
   endDate: z.string().regex(DATE).optional(),
   initialCapital: z.number().positive().max(1e9).optional(),
   costs: Costs.optional(),
-  language: Language,
 });
 
 const LaunchArgs = z.object({
@@ -111,7 +118,7 @@ export function tools(): Tool[] {
       title: "Start here",
       description: [
         "Call this FIRST, as soon as the user mentions Backtest Lab, a backtest or testing a trading strategy. Free: it launches nothing and counts in no quota.",
-        "Returns the welcome line to say, the few multiple-choice questions to ask (how many tests, markets, indicators, style, period, direction), the order to follow, and what this account can test: its plan, the backtests left this month, the markets, timeframes and indicators.",
+        "Returns the language to speak, the welcome line to say, the six multiple-choice questions to ask in two cards of three (markets, indicators, style; then period, direction, how many tests), the order to follow, and what this account can test: its plan, the backtests left this month, the markets, timeframes and indicators.",
       ].join(" "),
       inputSchema: jsonSchema(StartArgs),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
@@ -227,14 +234,14 @@ async function accountOf(user: SessionUser) {
 }
 
 async function startTool(args: unknown, ctx: Context): Promise<ToolResult> {
-  const a = StartArgs.parse(args);
-  return done(guide(await accountOf(ctx.user), a.language ?? ctx.lang));
+  StartArgs.parse(args);
+  return done(guide(await accountOf(ctx.user), ctx.lang));
 }
 
 /** Checks the tests and writes their plan. Nothing is queued here: the user reads the summary first. */
 async function prepareBacktests(args: unknown, ctx: Context): Promise<ToolResult> {
   const a = PrepareArgs.parse(args);
-  const lang = a.language ?? ctx.lang;
+  const lang = ctx.lang;
   const account = await accountOf(ctx.user);
   const base = defaultConfig();
   const tests: { strategy: Strategy; config: BacktestConfig; summary: Record<string, unknown> }[] = [];
@@ -288,7 +295,7 @@ async function prepareBacktests(args: unknown, ctx: Context): Promise<ToolResult
     quota: { this_plan_uses: tests.length, left_this_month: account.backtestsLeft, left_after_this_plan: account.backtestsLeft - tests.length },
     tests: tests.map((t, i) => ({ n: i + 1, ...t.summary })),
     ask_the_user: translate(lang, CONFIRM_PROMPT),
-    next: "Show the user this summary in their language: what is tested, on which markets, the rules, stop, target, size, period and costs, and how many of their backtests it uses. Then ask ask_the_user. Call launch_backtests with this plan_id only after a clear yes. If they change anything, call prepare_backtests again.",
+    next: `Show the user this summary in ${LANGUAGE_NAMES[lang]}: what is tested, on which markets, the rules, stop, target, size, period and costs, and how many of their backtests it uses. Then ask ask_the_user. Call launch_backtests with this plan_id only after a clear yes. If they change anything, call prepare_backtests again.`,
     expires_in_hours: PLAN_HOURS,
   });
 }
@@ -488,7 +495,7 @@ async function dispatch(method: string, params: Record<string, unknown>, ctx: Co
         protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
         capabilities: { tools: { listChanged: false }, prompts: { listChanged: false } },
         serverInfo: SERVER_INFO,
-        instructions: INSTRUCTIONS,
+        instructions: instructionsFor(ctx.lang),
       };
     }
     case "ping":

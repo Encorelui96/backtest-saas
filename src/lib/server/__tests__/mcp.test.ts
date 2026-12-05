@@ -60,12 +60,12 @@ const { planOf, checkPlanLimits, QuotaError } = await import("../quotas");
 const { createPlan, releasePlan } = await import("../mcp-plans");
 const { PLANS } = await import("../../plans");
 
-const ctx = { user: { id: "u1", email: "a@example.fr", name: "A", emailVerified: true }, lang: "fr" as const, sleep: async () => undefined };
-const rpc = (method: string, params: Record<string, unknown> = {}) => handleMessage({ jsonrpc: "2.0", id: 1, method, params }, ctx);
+const ctx = { user: { id: "u1", email: "a@example.fr", name: "A", emailVerified: true }, lang: "fr" as "fr" | "en", sleep: async () => undefined };
+const rpc = (method: string, params: Record<string, unknown> = {}, lang: "fr" | "en" = "fr") => handleMessage({ jsonrpc: "2.0", id: 1, method, params }, { ...ctx, lang });
 const notify = (method: string) => handleMessage({ jsonrpc: "2.0", method }, ctx);
 
 type Called = { result: { isError?: boolean; content: { text: string }[]; structuredContent: Record<string, unknown> } };
-const call = async (name: string, args: Record<string, unknown> = {}) => ((await rpc("tools/call", { name, arguments: args })) as Called).result;
+const call = async (name: string, args: Record<string, unknown> = {}, lang: "fr" | "en" = "fr") => ((await rpc("tools/call", { name, arguments: args }, lang)) as Called).result;
 
 const strategy = { ...defaultStrategy(), name: "RSI", entryLong: [{ conditions: [{ left: { indicator: "rsi", period: 14, period2: null, period3: null, multiplier: null, source: null, value: null, offset: 0, timeframe: null, window: null }, op: "crosses_above", right: { indicator: "number", period: null, period2: null, period3: null, multiplier: null, source: null, value: 30, offset: 0, timeframe: null, window: null } }] }] };
 
@@ -107,6 +107,11 @@ describe("MCP: the protocol", () => {
     expect(r.result.serverInfo.name).toBe("backtestlab");
     expect(r.result.instructions).toMatch(/call the `start` tool first/);
     expect(r.result.instructions).toMatch(/only after a clear yes/);
+    expect(r.result.instructions).toMatch(/two cards of three/);
+    // One language for the whole conversation: the connection's.
+    expect(r.result.instructions).toMatch(/Speak French only with this user/);
+    const en = (await rpc("initialize", { protocolVersion: "2025-06-18" }, "en")) as { result: { instructions: string } };
+    expect(en.result.instructions).toMatch(/Speak English only with this user/);
     expect(((await rpc("initialize", { protocolVersion: "1999-01-01" })) as { result: { protocolVersion: string } }).result.protocolVersion).toBe("2025-11-25");
   });
 
@@ -145,21 +150,35 @@ describe("MCP: the guided start", () => {
 
   it("gives the welcome line, six questions at most and what the account has left, and launches nothing", async () => {
     const r = await call("start");
-    const g = r.structuredContent as { say_first: string; questions: { id: string; multiple: boolean; options: string[] }[]; account: Record<string, unknown>; steps: string[] };
+    type Q = { id: string; multiple: boolean; options: string[] };
+    const g = r.structuredContent as { say_first: string; question_cards: { card: number; questions: Q[] }[]; account: Record<string, unknown>; steps: string[] };
     expect(g.say_first).toMatch(/Rien ne se lance sans ton accord/);
-    expect(g.questions.length).toBeLessThanOrEqual(6);
-    expect(g.questions.find((q) => q.id === "markets")!.multiple).toBe(true);
+    // Six questions, in two cards of three (the Claude app shows three clickable questions at once).
+    expect(g.question_cards.map((c) => c.questions.map((q) => q.id))).toEqual([
+      ["markets", "indicators", "style"],
+      ["period", "direction", "tests"],
+    ]);
+    const questions = g.question_cards.flatMap((c) => c.questions);
+    expect(questions.find((q) => q.id === "markets")!.multiple).toBe(true);
     // Trader: 150 a month, 10 used; 20 tests at most in one launch, so no range above 20.
     expect(g.account).toMatchObject({ backtests_left_this_month: 140, most_tests_in_one_launch: 20 });
-    expect(g.questions.find((q) => q.id === "tests")!.options).toEqual(["1 à 5", "5 à 10", "10 à 20"]);
+    expect(questions.find((q) => q.id === "tests")!.options).toEqual(["1 à 5", "5 à 10", "10 à 20"]);
     expect(g.steps.join(" ")).toMatch(/launch_backtests only after a clear yes/);
     expect(queueBacktest).not.toHaveBeenCalled();
     expect(createPlan).not.toHaveBeenCalled();
   });
 
-  it("answers in English when the AI says the user speaks it", async () => {
-    const g = (await call("start", { language: "en" })).structuredContent as { say_first: string };
-    expect(g.say_first).toMatch(/^Backtest Lab is connected/);
+  it("speaks the connection's language, whatever language the AI asks for", async () => {
+    // Connected from France: all in French, even if the AI asks for English (it did, on 2026-12-05).
+    const fr = (await call("start", { language: "en" })).structuredContent as { say_first: string; language: string; question_cards: { questions: { question: string }[] }[] };
+    expect(fr.say_first).toMatch(/^Backtest Lab est connecté/);
+    expect(fr.language).toBe("French");
+    expect(fr.question_cards[0].questions[0].question).toBe("Sur quels marchés veux-tu tester ta stratégie ?");
+    // Connected from elsewhere: all in English.
+    const en = (await call("start", {}, "en")).structuredContent as { say_first: string; language: string; question_cards: { questions: { question: string }[] }[] };
+    expect(en.say_first).toMatch(/^Backtest Lab is connected/);
+    expect(en.language).toBe("English");
+    expect(en.question_cards[0].questions[0].question).not.toBe("Sur quels marchés veux-tu tester ta stratégie ?");
   });
 });
 

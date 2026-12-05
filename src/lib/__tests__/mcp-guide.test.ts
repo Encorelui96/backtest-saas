@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { translator } from "../i18n";
 import { EN } from "../i18n/en";
-import { CONFIRM_PROMPT, DESCRIBE_PROMPT, WELCOME, catalog, describeTest, guide, setupQuestions } from "../mcp-guide";
+import { CONFIRM_PROMPT, DESCRIBE_PROMPT, WELCOME, catalog, describeTest, guide, questionCards, setupQuestions } from "../mcp-guide";
 import { PLANS } from "../plans";
 import { defaultConfig, defaultStrategy, num, operand, type Strategy } from "../strategy/schema";
 
@@ -23,6 +23,17 @@ describe("the questions that frame a session", () => {
     expect(ranges(PLANS.pro)).toEqual(["1 à 5", "5 à 10", "10 à 20", "20 à 30", "30 à 50"]);
   });
 
+  it("come in two cards of three, all six asked, the strategy first", () => {
+    for (const plan of [PLANS.trader, PLANS.advanced, PLANS.pro]) {
+      const cards = questionCards(setupQuestions(plan, fr));
+      expect(cards.map((c) => c.card)).toEqual([1, 2]);
+      expect(cards.map((c) => c.questions.map((q) => q.id))).toEqual([
+        ["markets", "indicators", "style"],
+        ["period", "direction", "tests"],
+      ]);
+    }
+  });
+
   it("let several markets and several indicators be picked", () => {
     const questions = setupQuestions(PLANS.trader, fr);
     expect(questions.filter((q) => q.multiple).map((q) => q.id)).toEqual(["markets", "indicators"]);
@@ -38,6 +49,9 @@ describe("what the AI is told at the start", () => {
 
   it("puts the confirmation before the launch, in the steps", () => {
     const g = guide({ plan: PLANS.trader, backtestsLeft: 42 }, "fr");
+    expect(g.language).toBe("French");
+    expect(g.language_rule).toMatch(/^Speak French only/);
+    expect(guide({ plan: PLANS.trader, backtestsLeft: 42 }, "en").say_first).toMatch(/^Backtest Lab is connected/);
     expect(g.account).toEqual({ plan: "Trader", backtests_left_this_month: 42, most_tests_in_one_launch: 20, tests_running_at_the_same_time: 2 });
     const text = g.steps.join("\n");
     expect(text.indexOf("prepare_backtests")).toBeGreaterThan(-1);

@@ -74,7 +74,7 @@ describe("OAuth: the authorization request", () => {
 });
 
 describe("OAuth: tokens", () => {
-  const code = { client_id: client.id, user_id: "u1", redirect_uri: client.redirect_uris[0], code_challenge: challenge, live: true };
+  const code = { client_id: client.id, user_id: "u1", redirect_uri: client.redirect_uris[0], code_challenge: challenge, lang: "en", live: true };
 
   it("trades a live code once, with its verifier, for an access and a refresh token", async () => {
     vi.mocked(db.queryOne).mockResolvedValue(code as never);
@@ -88,6 +88,9 @@ describe("OAuth: tokens", () => {
     const insert = vi.mocked(db.query).mock.calls.find(([sql]) => String(sql).includes("INSERT INTO oauth_grants"))!;
     expect(insert[1]).toContain(sha256(t.access_token));
     expect(insert[1]).not.toContain(t.access_token);
+    // The language set at « Autoriser » goes from the code to the connection.
+    expect(String(insert[0])).toMatch(/lang\)/);
+    expect(insert[1]).toContain("en");
   });
 
   it("refuses a used, expired or stolen code", async () => {
