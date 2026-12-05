@@ -220,23 +220,9 @@ export const auth = betterAuth({
     },
   },
   // Right to erasure: the user deletes the account from "Mon compte" (password, or a sign-in less than a day old).
-  // Every app table references "user" with ON DELETE CASCADE, so strategies, backtests and usage go with it.
-  user: {
-    deleteUser: {
-      enabled: true,
-      // A running subscription is ended first: nobody is charged for an account that no longer exists.
-      // Stripe keeps the customer and its invoices, which the law requires to be kept.
-      beforeDelete: async (user) => {
-        const { cancelSubscriptionsOf } = await import("./stripe");
-        try {
-          await cancelSubscriptionsOf(user.id);
-        } catch (e) {
-          console.error(`[stripe] abonnement non arrêté avant la suppression du compte ${user.id} :`, e);
-          throw APIError.from("BAD_REQUEST", { message: "The subscription could not be stopped.", code: "SUBSCRIPTION_NOT_STOPPED" });
-        }
-      },
-    },
-  },
+  // No immediate deletion here: « Supprimer mon compte » schedules it (account-deletion.ts, /api/me/deletion), and the
+  // worker deletes the account on its date. Deleted at once, an account created again got its month's quota back.
+  user: { deleteUser: { enabled: false } },
   session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
   // Behind Render's proxies X-Forwarded-For holds several addresses, which better-auth won't guess from:
   // read the single-value client IP headers first, so sign-in attempts are rate-limited per visitor, not all together.
@@ -271,6 +257,22 @@ export async function currentUser(headers: Headers): Promise<SessionUser | null>
   if (!session) return null;
   const { twoFactorEnabled } = session.user as unknown as { twoFactorEnabled?: boolean | null };
   return { id: session.user.id, email: session.user.email, name: session.user.name, emailVerified: session.user.emailVerified, twoFactorEnabled: Boolean(twoFactorEnabled) };
+}
+
+/** Whether the session was opened in the last day: what a sensitive step asks of an account with no password. */
+export async function sessionIsFresh(headers: Headers): Promise<boolean> {
+  const s = await auth.api.getSession({ headers, query: { disableCookieCache: true } });
+  return Boolean(s && Date.now() - new Date(s.session.createdAt).getTime() < 24 * 3_600_000);
+}
+
+/** The password of the signed-in user is right (it re-reads the session, not its cookie copy). */
+export async function passwordMatches(headers: Headers, password: string): Promise<boolean> {
+  try {
+    await auth.api.verifyPassword({ body: { password }, headers });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Whether the signed-in user can sign in with a password (accounts made with the e-mail link or Google have none). */

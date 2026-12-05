@@ -36,7 +36,7 @@ export function billingOpenFor(user: Pick<SessionUser, "id" | "email" | "emailVe
 }
 
 /** The version of the terms of sale the buyer accepts: change it when the terms change, the proof keeps it. */
-export const TERMS_VERSION = "2026-12-02";
+export const TERMS_VERSION = "2026-12-05";
 
 export class StripeError extends Error {
   constructor(
@@ -673,6 +673,51 @@ export async function resumeSubscription(user: SessionUser) {
   if (!endingOf(sub)) return;
   await stripe("POST", `/subscriptions/${sub.id}`, { cancel_at_period_end: false });
   await syncSubscription(sub.id);
+}
+
+/** How a deletion of the account set the end of its subscription, so cancelling the deletion can take it back. */
+export interface SubscriptionEnd {
+  id: string;
+  /** "period_end": it stops renewing; "at": it stops on the deletion date, before its period's end (a yearly one). */
+  how: "period_end" | "at";
+  /** It was already set to end at its period's end before the deletion was asked. */
+  wasEnding: boolean;
+}
+
+/**
+ * A deletion asked from Mon compte (account-deletion.ts): the running subscription ends by `at`, never renewed. At the
+ * end of its period if that comes first (a monthly one); else on `at` itself, with no refund of the days left (a
+ * yearly one: the account goes 30 days after the request at most, Gabin's choice of 2026-12-05). Null when there is
+ * no running subscription, or it already ends by `at`.
+ */
+export async function endSubscriptionBy(userId: string, at: Date): Promise<SubscriptionEnd | null> {
+  if (!stripeEnabled()) return null;
+  const sub = await runningSubscription(userId);
+  if (!sub) return null;
+  const end = periodEndOf(sub);
+  const endsBy = end !== undefined && end * 1000 <= at.getTime();
+  const wasEnding = endingOf(sub);
+  if (wasEnding && endsBy) return null;
+  await releaseSchedule(sub);
+  if (endsBy) await stripe("POST", `/subscriptions/${sub.id}`, { cancel_at_period_end: true });
+  else await stripe("POST", `/subscriptions/${sub.id}`, { cancel_at: Math.floor(at.getTime() / 1000), proration_behavior: "none" });
+  await syncSubscription(sub.id);
+  return { id: sub.id, how: endsBy ? "period_end" : "at", wasEnding };
+}
+
+/** The deletion was cancelled: the subscription goes back to how it was before (renewing, or ending at its period's end). */
+export async function restoreSubscription(end: SubscriptionEnd) {
+  if (!stripeEnabled()) return;
+  try {
+    if (end.wasEnding) await stripe("POST", `/subscriptions/${end.id}`, { cancel_at_period_end: true });
+    else if (end.how === "period_end") await stripe("POST", `/subscriptions/${end.id}`, { cancel_at_period_end: false });
+    else await stripe("POST", `/subscriptions/${end.id}`, { cancel_at: "" });
+  } catch (e) {
+    // Already ended at Stripe: nothing left to restore.
+    if (!(e instanceof StripeError && (e.code === "resource_missing" || e.status === 400))) throw e;
+    return;
+  }
+  await syncSubscription(end.id);
 }
 
 /** The bonus's coupon, made on first use in whichever mode the key is. */

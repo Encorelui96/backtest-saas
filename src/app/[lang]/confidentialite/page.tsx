@@ -143,13 +143,14 @@ function French() {
 
       <Section title="Combien de temps">
         <p>
-          Tant que ton compte existe. Quand tu le supprimes, ton compte, tes stratégies, tes backtests, ton journal de trading et ton historique d&apos;utilisation sont effacés immédiatement de la
-          base. Les copies de sauvegarde de l&apos;hébergeur disparaissent ensuite au fil de leur renouvellement. Les rapports de backtest sont gardés jusqu&apos;à 200 par
+          Tant que ton compte existe. Quand tu demandes sa suppression, il est supprimé à la fin de ton abonnement, ou 30 jours après ta demande au plus ; d&apos;ici là,
+          il reste ouvert et tu peux annuler la suppression dans Mon compte. À cette date, ton compte, tes stratégies, tes backtests, ton journal de trading et ton
+          historique d&apos;utilisation sont effacés automatiquement de la base. Les copies de sauvegarde de l&apos;hébergeur disparaissent ensuite au fil de leur renouvellement. Les rapports de backtest sont gardés jusqu&apos;à 200 par
           compte : au-delà, les plus anciens sont supprimés, sauf ceux que tu as nommés ou partagés, et ceux d&apos;une stratégie en favori.
         </p>
         <p>
           Les factures et les données de paiement nécessaires à la comptabilité sont gardées 10 ans chez Stripe, comme la loi l&apos;exige (article L123-22 du Code de
-          commerce), même après la suppression du compte. Un abonnement en cours est arrêté au moment où tu supprimes ton compte.
+          commerce), même après la suppression du compte. Un abonnement en cours s&apos;arrête au plus tard à la date de suppression du compte, sans renouvellement.
         </p>
       </Section>
 
@@ -294,13 +295,14 @@ function English() {
 
       <Section title="How long">
         <p>
-          As long as your account exists. When you delete it, your account, your strategies, your backtests, your trading journal and your usage history are erased from the database at once.
-          The host&apos;s backup copies then disappear as they are renewed. Backtest reports are kept up to 200 per account: beyond that, the oldest are deleted, except
+          As long as your account exists. When you ask for its deletion, it is deleted at the end of your subscription, or 30 days after your request at most; until then,
+          it stays open and you can cancel the deletion in My account. On that date, your account, your strategies, your backtests, your trading journal and your usage
+          history are erased from the database automatically. The host&apos;s backup copies then disappear as they are renewed. Backtest reports are kept up to 200 per account: beyond that, the oldest are deleted, except
           those you named or shared, and those of a favourite strategy.
         </p>
         <p>
           Invoices and the payment data needed for the accounts are kept for 10 years at Stripe, as the law requires (article L123-22 of the French Commercial Code), even
-          after the account is deleted. A running subscription is stopped when you delete your account.
+          after the account is deleted. A running subscription stops on the account&apos;s deletion date at the latest, without renewing.
         </p>
       </Section>
 
