@@ -1,7 +1,6 @@
 import { handle } from "@/lib/server/http";
-import { langOf } from "@/lib/server/lang";
 import { handleMessage } from "@/lib/server/mcp";
-import { bearerOf, OPEN_CORS, resourceMetadataUrl, userOfToken } from "@/lib/server/oauth";
+import { bearerOf, connectionOfToken, OPEN_CORS, resourceMetadataUrl } from "@/lib/server/oauth";
 import { limitPerMinute } from "@/lib/server/rate-limit";
 
 /**
@@ -22,8 +21,9 @@ function unauthorized(invalid: boolean) {
 export async function POST(req: Request) {
   return handle(async () => {
     const token = bearerOf(req.headers);
-    const user = token ? await userOfToken(token) : null;
-    if (!user) return unauthorized(Boolean(token));
+    const connection = token ? await connectionOfToken(token) : null;
+    if (!connection) return unauthorized(Boolean(token));
+    const { user, lang } = connection;
     if (Number(req.headers.get("content-length") ?? 0) > MAX_BYTES) return Response.json({ error: "too large" }, { status: 413, headers: OPEN_CORS });
     await limitPerMinute(user.id, "mcp", 120, "Trop de demandes d'affilée : attends une minute.");
     let body: unknown;
@@ -34,7 +34,8 @@ export async function POST(req: Request) {
     } catch {
       return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, { status: 400, headers: OPEN_CORS });
     }
-    const ctx = { user, lang: langOf(req) };
+    // The language set when the user authorized this AI (mcp-lang.ts), not the request's: the AI's servers send it.
+    const ctx = { user, lang };
     const messages = Array.isArray(body) ? body.slice(0, 20) : [body];
     const answers = (await Promise.all(messages.map((m) => handleMessage(m, ctx)))).filter((a) => a !== null);
     // Only notifications (or answers from the client): accepted, nothing to say back.

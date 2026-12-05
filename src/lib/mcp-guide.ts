@@ -31,6 +31,28 @@ export interface Question {
   options: string[];
 }
 
+/**
+ * The six questions in two cards of three, asked one card after the other: the Claude app shows three clickable
+ * questions at most at once, and kept only three of six (Gabin, 2026-12-05). What the strategy is first, then how
+ * to test it.
+ */
+export const CARDS: readonly (readonly string[])[] = [
+  ["markets", "indicators", "style"],
+  ["period", "direction", "tests"],
+];
+
+/** The questions of each card, in order; a card a plan leaves empty is dropped. */
+export function questionCards(questions: Question[]) {
+  return CARDS.map((ids, i) => ({ card: i + 1, questions: ids.flatMap((id) => questions.filter((q) => q.id === id)) })).filter((c) => c.questions.length > 0);
+}
+
+/** The language of the whole conversation, named for the AI. */
+export const LANGUAGE_NAMES: Record<Lang, string> = { fr: "French", en: "English" };
+
+/** One language from start to end, the one set when the user authorized the AI (mcp-lang.ts): no mix of the two. */
+export const languageRule = (lang: Lang) =>
+  `Speak ${LANGUAGE_NAMES[lang]} only with this user, from your first word to your last, even if they write in another language: the language of this connection was set from their country when they authorized it.`;
+
 /** The ranges offered for "how many tests", up to what the plan launches in one go. */
 function batchRanges(max: number): [number, number][] {
   const all: [number, number][] = [
@@ -127,7 +149,10 @@ export interface GuideAccount {
 export function guide(account: GuideAccount, lang: Lang) {
   const t = translator(lang);
   const { plan } = account;
+  const language = LANGUAGE_NAMES[lang];
   return {
+    language,
+    language_rule: `${languageRule(lang)} Show the welcome line, the questions and their choices as given here.`,
     say_first: t(WELCOME),
     account: {
       plan: t(plan.label),
@@ -135,11 +160,11 @@ export function guide(account: GuideAccount, lang: Lang) {
       most_tests_in_one_launch: plan.mcpBatch,
       tests_running_at_the_same_time: plan.concurrentJobs,
     },
-    questions: setupQuestions(plan, t),
+    question_cards: questionCards(setupQuestions(plan, t)),
     how_to_ask:
-      "Ask these questions right after the welcome line. If your app can show clickable choices (a multiple-choice question tool), use it; otherwise write them as one short numbered list the user answers in a few words. Skip a question the user already answered. Never ask more than these.",
+      "Ask all the questions, in two cards of three: card 1 right after the welcome line, then card 2 once card 1 is answered. If your app can show clickable choices (a multiple-choice question tool), one card is one call of that tool, with its three questions; otherwise write each card as a short numbered list the user answers in a few words. Skip only a question the user already answered. Never ask more than these.",
     steps: [
-      "1. Say the welcome line (say_first), then ask the questions. Their answers launch nothing.",
+      "1. Say the welcome line (say_first), then ask card 1, then card 2. Their answers launch nothing.",
       "2. Recap the answers in two or three lines: how many tests, which markets, which timeframe and period, and how many backtests that takes from the month's quota. Then say: " + JSON.stringify(t(DESCRIBE_PROMPT)),
       "3. From their description, ask only what is missing or unclear (entry, exit, stop, target, size). Aim for the strategy that matches what they mean as closely as possible. Never fill a gap with a guess without telling them.",
       "4. Call prepare_backtests with the strategy (or its variants) and the markets. It launches nothing and returns what would be tested, in plain words.",
@@ -149,7 +174,7 @@ export function guide(account: GuideAccount, lang: Lang) {
     rules: [
       "Never launch a backtest the user has not confirmed: each one counts in their monthly quota.",
       "Results are a simulation on past data, never investment advice or a promise of gains.",
-      "Speak the user's language. Keep it simple: no jargon they did not use first.",
+      `Speak ${language} only, to the end. Keep it simple: no jargon they did not use first.`,
     ],
     can_test: catalog(plan, t),
   };

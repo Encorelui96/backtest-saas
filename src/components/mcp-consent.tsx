@@ -6,6 +6,7 @@ import { Link, useRouter, useT } from "@/lib/client/i18n";
 import { authClient } from "@/lib/client/auth-client";
 import { api } from "@/lib/client/api";
 import { Alert, Button, Card } from "./ui";
+import { browserTimeZone } from "@/lib/mcp-lang";
 
 interface Ask {
   client: string;
@@ -52,7 +53,7 @@ export function McpConsent() {
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ redirect?: string | null; problem?: string }>("/api/oauth/authorize", { json: { params: Object.fromEntries(params), approve } });
+      const r = await api<{ redirect?: string | null; problem?: string }>("/api/oauth/authorize", { json: { params: Object.fromEntries(params), approve, timeZone: browserTimeZone() } });
       if (r.redirect) {
         window.location.assign(r.redirect);
         return;

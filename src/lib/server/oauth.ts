@@ -3,6 +3,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { newId, query, queryOne } from "./db";
 import { SITE_URL } from "../site";
 import type { SessionUser } from "./auth";
+import { hasLang, type Lang } from "../i18n";
 
 /**
  * The OAuth 2.1 server that lets an AI (Claude, ChatGPT, or any client of the MCP standard) act for an
@@ -179,17 +180,13 @@ export function withParams(uri: string, params: Record<string, string | null>): 
   return url.toString();
 }
 
-/** The user accepted: a one-time code, sent back to the app's address. */
-export async function issueCode(userId: string, r: AuthorizeRequest): Promise<string> {
+/** The user accepted: a one-time code, sent back to the app's address. It carries the language the AI will speak (mcp-lang.ts). */
+export async function issueCode(userId: string, r: AuthorizeRequest, lang: Lang): Promise<string> {
   const code = secret("btl_code");
-  await query("INSERT INTO oauth_codes (code_hash, client_id, user_id, redirect_uri, code_challenge, expires_at) VALUES ($1, $2, $3, $4, $5, now() + $6::int * interval '1 second')", [
-    sha256(code),
-    r.client.id,
-    userId,
-    r.redirectUri,
-    r.codeChallenge,
-    CODE_SECONDS,
-  ]);
+  await query(
+    "INSERT INTO oauth_codes (code_hash, client_id, user_id, redirect_uri, code_challenge, lang, expires_at) VALUES ($1, $2, $3, $4, $5, $6, now() + $7::int * interval '1 second')",
+    [sha256(code), r.client.id, userId, r.redirectUri, r.codeChallenge, lang, CODE_SECONDS],
+  );
   return withParams(r.redirectUri, { code, state: r.state });
 }
 
@@ -218,8 +215,8 @@ export async function exchange(p: Record<string, unknown>): Promise<Tokens> {
     const code = str(p.code);
     if (!code || !clientId) throw new OAuthError("invalid_request", "code and client_id are required.");
     // Deleted as it is read: a code works once, even when two requests race.
-    const row = await queryOne<{ client_id: string; user_id: string; redirect_uri: string; code_challenge: string; live: boolean }>(
-      "DELETE FROM oauth_codes WHERE code_hash = $1 RETURNING client_id, user_id, redirect_uri, code_challenge, expires_at > now() AS live",
+    const row = await queryOne<{ client_id: string; user_id: string; redirect_uri: string; code_challenge: string; lang: string; live: boolean }>(
+      "DELETE FROM oauth_codes WHERE code_hash = $1 RETURNING client_id, user_id, redirect_uri, code_challenge, lang, expires_at > now() AS live",
       [sha256(code)],
     );
     if (!row || !row.live || row.client_id !== clientId) throw new OAuthError("invalid_grant", "The code is unknown, used or expired.");
@@ -227,9 +224,9 @@ export async function exchange(p: Record<string, unknown>): Promise<Tokens> {
     if (!pkceMatches(p.code_verifier, row.code_challenge)) throw new OAuthError("invalid_grant", "code_verifier doesn't match the code_challenge.");
     const t = fresh();
     await query(
-      `INSERT INTO oauth_grants (id, client_id, user_id, access_hash, access_expires_at, refresh_hash, refresh_expires_at)
-       VALUES ($1, $2, $3, $4, now() + $5::int * interval '1 second', $6, now() + $7::int * interval '1 day')`,
-      [newId(), row.client_id, row.user_id, sha256(t.access), ACCESS_SECONDS, sha256(t.refresh), REFRESH_DAYS],
+      `INSERT INTO oauth_grants (id, client_id, user_id, access_hash, access_expires_at, refresh_hash, refresh_expires_at, lang)
+       VALUES ($1, $2, $3, $4, now() + $5::int * interval '1 second', $6, now() + $7::int * interval '1 day', $8)`,
+      [newId(), row.client_id, row.user_id, sha256(t.access), ACCESS_SECONDS, sha256(t.refresh), REFRESH_DAYS, hasLang(row.lang) ? row.lang : "fr"],
     );
     return tokens(t);
   }
@@ -250,10 +247,10 @@ export async function exchange(p: Record<string, unknown>): Promise<Tokens> {
   throw new OAuthError("unsupported_grant_type", "grant_type must be authorization_code or refresh_token.");
 }
 
-/** The account an access token acts for, or null (unknown, expired, disconnected). */
-export async function userOfToken(token: string): Promise<SessionUser | null> {
-  const r = await queryOne<{ grant_id: string; id: string; email: string; name: string; email_verified: boolean; stale: boolean }>(
-    `SELECT g.id AS grant_id, u.id, u.email, u.name, u."emailVerified" AS email_verified,
+/** The account an access token acts for and the language set for its connection, or null (unknown, expired, disconnected). */
+export async function connectionOfToken(token: string): Promise<{ user: SessionUser; lang: Lang } | null> {
+  const r = await queryOne<{ grant_id: string; id: string; email: string; name: string; email_verified: boolean; lang: string; stale: boolean }>(
+    `SELECT g.id AS grant_id, u.id, u.email, u.name, u."emailVerified" AS email_verified, g.lang,
        (g.last_used_at IS NULL OR g.last_used_at < now() - interval '5 minutes') AS stale
      FROM oauth_grants g JOIN "user" u ON u.id = g.user_id
      WHERE g.access_hash = $1 AND g.access_expires_at > now()`,
@@ -262,7 +259,7 @@ export async function userOfToken(token: string): Promise<SessionUser | null> {
   if (!r) return null;
   // "Last used" for Mon compte, written at most every 5 minutes.
   if (r.stale) query("UPDATE oauth_grants SET last_used_at = now() WHERE id = $1", [r.grant_id]).catch(() => undefined);
-  return { id: r.id, email: r.email, name: r.name, emailVerified: r.email_verified };
+  return { user: { id: r.id, email: r.email, name: r.name, emailVerified: r.email_verified }, lang: hasLang(r.lang) ? r.lang : "fr" };
 }
 
 /** The token of an `Authorization: Bearer …` header. */
