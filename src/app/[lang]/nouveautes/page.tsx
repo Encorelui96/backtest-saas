@@ -13,6 +13,10 @@ const CHANGES: { month: string; items: { title: string; text: string }[] }[] = [
     month: "Décembre 2026",
     items: [
       {
+        title: "Un seul e-mail à la fin d'un lot lancé par ton IA",
+        text: "Quand ton IA lance un lot de backtests, il va au bout sur Backtest Lab, même si tu fermes la conversation. À la fin, un seul e-mail : les 10 meilleurs tests, classés par rendement ÷ baisse max, et un lien vers la page du lot avec tous les résultats. Ce mail se coupe dans Mon compte, rubrique E-mails.",
+      },
+      {
         title: "Ton IA te guide avant de lancer tes backtests",
         text: "Connectée à Backtest Lab, ton IA commence par quelques questions (marchés, indicateurs, période), te fait décrire ta stratégie avec tes mots, puis te montre ce qui sera testé : règles, stop, objectif, frais. Rien ne se lance sans ton oui. La même stratégie peut partir sur plusieurs marchés d'un coup, et ton IA compare les résultats.",
       },

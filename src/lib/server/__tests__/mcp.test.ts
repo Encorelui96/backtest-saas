@@ -28,6 +28,8 @@ vi.mock("../quotas", async () => {
   };
 });
 vi.mock("../rate-limit", () => ({ limitPerMinute: vi.fn(async () => undefined) }));
+vi.mock("../db", () => ({ query: vi.fn(async () => []), queryOne: vi.fn(async () => null) }));
+vi.mock("../batch-notice", () => ({ notifyBatchOver: vi.fn(async () => undefined) }));
 vi.mock("../mcp-plans", () => ({
   PLAN_HOURS: 24,
   createPlan: vi.fn(async (userId: string, tests: { strategy: unknown; config: unknown }[], lang: string) => {
@@ -46,6 +48,15 @@ vi.mock("../mcp-plans", () => ({
     return plan;
   }),
   savePlanTests: vi.fn(async () => undefined),
+  // The batch ends once: the first call that sees every test over.
+  finishBatch: vi.fn(async (id: string) => {
+    const plan = state.plans.get(id) as { finished?: boolean } | undefined;
+    if (!plan || plan.finished) return false;
+    plan.finished = true;
+    return true;
+  }),
+  claimBatch: vi.fn(async () => null),
+  openBatches: vi.fn(async () => []),
   releasePlan: vi.fn(async (id: string) => {
     const plan = state.plans.get(id);
     if (plan) plan.busy = false;
@@ -57,7 +68,8 @@ const { queueBacktest } = await import("../queue-backtest");
 const { getJob } = await import("../jobs");
 const { getBacktest } = await import("../backtests");
 const { planOf, checkPlanLimits, QuotaError } = await import("../quotas");
-const { createPlan, releasePlan } = await import("../mcp-plans");
+const { createPlan, releasePlan, finishBatch } = await import("../mcp-plans");
+const { notifyBatchOver } = await import("../batch-notice");
 const { PLANS } = await import("../../plans");
 
 const ctx = { user: { id: "u1", email: "a@example.fr", name: "A", emailVerified: true }, lang: "fr" as "fr" | "en", sleep: async () => undefined };
@@ -244,9 +256,11 @@ describe("MCP: prepare, then launch", () => {
     // Trader runs two tests at the same time: the third waits.
     expect(queueBacktest).toHaveBeenCalledTimes(2);
     expect(first.status).toBe("running");
-    expect(first.progress).toEqual({ total: 3, done: 0, failed: 0, running: 2, waiting: 1 });
+    expect(first.progress).toEqual({ total: 3, done: 0, failed: 0, not_launched: 0, running: 2, waiting: 1 });
     expect(first.tests.map((t) => t.status)).toEqual(["running", "running", "waiting"]);
     expect(releasePlan).toHaveBeenCalledWith(plan_id);
+    // Not over yet: no e-mail.
+    expect(notifyBatchOver).not.toHaveBeenCalled();
 
     state.active = 0;
     jobsDone();
@@ -258,18 +272,32 @@ describe("MCP: prepare, then launch", () => {
     expect(second.tests[2]).toMatchObject({ name: "RSI", results: { totalReturnPercent: 12.35, winRatePercent: 45.7 } });
     expect(second.tests[2].report_url).toMatch(/\/backtests\/bt3$/);
 
-    // Launching a finished plan again queues nothing more.
+    // Over: its one e-mail leaves, and the AI gets the batch's page.
+    expect(notifyBatchOver).toHaveBeenCalledTimes(1);
+    expect((second as unknown as { batch_page: string }).batch_page).toMatch(new RegExp(`/lots/${plan_id}$`));
+
+    // Launching a finished plan again queues nothing more, and sends no second e-mail.
     await call("launch_backtests", { plan_id, user_confirmed: true });
     expect(queueBacktest).toHaveBeenCalledTimes(3);
+    expect(notifyBatchOver).toHaveBeenCalledTimes(1);
+    expect(finishBatch).toHaveBeenCalled();
   });
 
-  it("says why the rest can't be queued once the month's quota is spent", async () => {
+  it("ends the batch at once when the rest can't start (month's quota spent), and says why", async () => {
     const { plan_id } = (await call("prepare_backtests", { strategies: [strategy] })).structuredContent as { plan_id: string };
     vi.mocked(queueBacktest).mockRejectedValueOnce(new QuotaError("Tu as utilisé tes {0} backtests du mois.", [150]));
-    const r = (await call("launch_backtests", { plan_id, user_confirmed: true })).structuredContent as { status: string; blocked: string; progress: Record<string, number> };
-    expect(r.status).toBe("blocked");
-    expect(r.blocked).toBe("Tu as utilisé tes 150 backtests du mois.");
-    expect(r.progress).toMatchObject({ waiting: 1, running: 0 });
+    const r = (await call("launch_backtests", { plan_id, user_confirmed: true })).structuredContent as {
+      status: string;
+      not_launched_because: string;
+      progress: Record<string, number>;
+      tests: { status: string; error: string }[];
+    };
+    expect(r.status).toBe("done");
+    expect(r.not_launched_because).toBe("Tu as utilisé tes 150 backtests du mois.");
+    expect(r.progress).toMatchObject({ not_launched: 1, failed: 0, waiting: 0, running: 0 });
+    expect(r.tests[0].error).toBe("Non lancé : Tu as utilisé tes 150 backtests du mois.");
+    // The batch is over: its e-mail says what didn't run.
+    expect(notifyBatchOver).toHaveBeenCalledTimes(1);
   });
 
   it("keeps a test another call is launching for that call", async () => {

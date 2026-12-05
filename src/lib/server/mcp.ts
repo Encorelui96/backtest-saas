@@ -2,17 +2,15 @@ import "server-only";
 import { z, ZodError } from "zod";
 import { defaultConfig, defaultStrategy, num, operand, StrategySchema, type BacktestConfig, type Strategy } from "../strategy/schema";
 import { isCrypto } from "../markets";
-import { translate, translateText, type Lang } from "../i18n";
+import { localePath, translate, translateText, type Lang } from "../i18n";
 import { CONFIRM_PROMPT, LANGUAGE_NAMES, describeTest, guide, languageRule } from "../mcp-guide";
 import { SITE_URL } from "../site";
 import type { SessionUser } from "./auth";
-import { getBacktest, validateBacktest, type StoredBacktest } from "./backtests";
+import { validateBacktest } from "./backtests";
 import { UserError } from "./errors";
-import { getJob } from "./jobs";
-import { claimPlan, createPlan, getPlan, PLAN_HOURS, releasePlan, savePlanTests, type McpPlan } from "./mcp-plans";
-import { checkPlanLimits, planOf, QuotaError, usageOf } from "./quotas";
-import { limitPerMinute } from "./rate-limit";
-import { queueBacktest } from "./queue-backtest";
+import { isOver, lookUp, queueWaiting, refreshTests, settle } from "./mcp-batch";
+import { claimPlan, createPlan, getPlan, PLAN_HOURS, releasePlan, type McpPlan } from "./mcp-plans";
+import { checkPlanLimits, planOf, usageOf } from "./quotas";
 
 /**
  * The MCP server (Model Context Protocol, "Streamable HTTP" transport without sessions): an AI connected to
@@ -166,66 +164,10 @@ export interface Context {
   sleep?: (ms: number) => Promise<void>;
 }
 
-const round = (v: number | null, d = 2) => (v === null || !Number.isFinite(v) ? null : Math.round(v * 10 ** d) / 10 ** d);
-
-/** What an AI reads of a finished backtest: the figures that judge it, the costs, the warnings, and where to see it all. */
-export function resultOf(b: StoredBacktest) {
-  const m = b.report.metrics;
-  return {
-    status: "done",
-    backtest_id: b.id,
-    name: b.name,
-    market: b.strategy.symbol,
-    timeframe: b.strategy.interval,
-    direction: b.strategy.direction,
-    period: { from: b.config.startDate, to: b.config.endDate },
-    costs: {
-      feePercent: b.config.feePercent,
-      spreadPercent: b.config.spreadPercent,
-      slippagePercent: b.config.slippagePercent,
-      fundingPercentPer8h: b.config.fundingPercentPer8h,
-      totalCosts: round(m.totalCosts),
-    },
-    results: {
-      totalReturnPercent: round(m.totalReturnPercent),
-      buyAndHoldPercent: round(m.buyAndHoldPercent),
-      cagrPercent: round(m.cagrPercent),
-      maxDrawdownPercent: round(m.maxDrawdownPercent),
-      trades: m.trades,
-      winRatePercent: round(m.winRate, 1),
-      profitFactor: round(m.profitFactor),
-      expectancyR: round(m.expectancyR),
-      sharpe: round(m.sharpe),
-      tradesPerMonth: round(m.tradesPerMonth),
-      bestTradePercent: round(m.bestTradePercent),
-      worstTradePercent: round(m.worstTradePercent),
-      longestLosingStreak: m.longestLosingStreak,
-    },
-    initialCapital: b.config.initialCapital,
-    warnings: b.report.warnings,
-    report_url: `${SITE_URL}/backtests/${b.id}`,
-    notice: "Simulation on past data, not investment advice.",
-  };
-}
-
 type ToolResult = { content: { type: "text"; text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
 
 const done = (data: Record<string, unknown>): ToolResult => ({ content: [{ type: "text", text: JSON.stringify(data, null, 2) }], structuredContent: data });
 const refused = (text: string): ToolResult => ({ content: [{ type: "text", text }], isError: true });
-
-/** Where a job or a backtest of the account stands, or null if the account has neither with this id. */
-async function lookUp(ctx: Context, id: string): Promise<Record<string, unknown> | null> {
-  const job = await getJob(ctx.user.id, id);
-  if (job && job.kind === "backtest") {
-    if (job.status === "failed") return { status: "failed", job_id: job.id, error: job.error ?? "The backtest failed." };
-    if (job.status !== "done" || !job.resultId) {
-      return { status: job.status, job_id: job.id, progressPercent: job.progress, testsAhead: job.ahead };
-    }
-    id = job.resultId;
-  }
-  const b = await getBacktest(ctx.user.id, id);
-  return b ? resultOf(b) : null;
-}
 
 /** The backtests the account can still run this month, recharge credits included. */
 async function accountOf(user: SessionUser) {
@@ -300,59 +242,8 @@ async function prepareBacktests(args: unknown, ctx: Context): Promise<ToolResult
   });
 }
 
-/** Reads the jobs of the plan's tests still open: a finished one keeps its results in the plan, a failed one its error. */
-async function refreshTests(plan: McpPlan, ctx: Context, live: Map<number, Record<string, unknown>>) {
-  let changed = false;
-  for (const [i, t] of plan.tests.entries()) {
-    if (!t.jobId || t.result || t.error) continue;
-    const state = await lookUp(ctx, t.jobId);
-    if (!state) {
-      t.error = "This test is no longer in the account.";
-    } else if (state.status === "done") {
-      t.result = state;
-    } else if (state.status === "failed") {
-      t.error = String(state.error);
-    } else {
-      live.set(i, state);
-      continue;
-    }
-    live.delete(i);
-    changed = true;
-  }
-  if (changed) await savePlanTests(plan.id, plan.tests);
-}
-
-/**
- * Queues the plan's waiting tests, as many as the account has free places. Returns the refusal that stops the
- * rest for now (month's quota spent, too many launches in a minute), or null.
- */
-async function queueWaiting(plan: McpPlan, ctx: Context): Promise<string | null> {
-  const waiting = plan.tests.filter((t) => !t.jobId && !t.error);
-  if (waiting.length === 0) return null;
-  const u = await usageOf(ctx.user);
-  let free = u.plan.concurrentJobs - u.activeJobs;
-  for (const t of waiting) {
-    if (free <= 0) break;
-    try {
-      await limitPerMinute(ctx.user.id, "mcp-run", 60, "Trop de backtests lancés d'affilée : attends une minute.");
-      t.jobId = await queueBacktest(ctx.user, t.strategy, t.config, null, plan.lang);
-      free--;
-    } catch (e) {
-      if (e instanceof QuotaError) {
-        // A test started from the site took the free place meanwhile: not a refusal, the next look queues this one.
-        const now = await usageOf(ctx.user);
-        return now.activeJobs >= now.plan.concurrentJobs ? null : e.in(plan.lang);
-      }
-      if (!(e instanceof UserError)) throw e;
-      t.error = e.in(plan.lang);
-    }
-    // Written after each test: a call cut short must not queue it a second time.
-    await savePlanTests(plan.id, plan.tests);
-  }
-  return null;
-}
-
 function planReport(plan: McpPlan, live: Map<number, Record<string, unknown>>, blocked: string | null) {
+  const batchUrl = `${SITE_URL}${localePath(plan.lang, `/lots/${plan.id}`)}`;
   const tests: Record<string, unknown>[] = plan.tests.map((t, i) => {
     const head = { n: i + 1, name: t.strategy.name, market: t.strategy.symbol, timeframe: t.strategy.interval };
     // The test's own name and market last: a report without a name must not blank them.
@@ -364,25 +255,30 @@ function planReport(plan: McpPlan, live: Map<number, Record<string, unknown>>, b
   const count = (status: string) => tests.filter((t) => t.status === status).length;
   const finished = count("done") + count("failed");
   const waiting = count("waiting");
-  const over = finished === tests.length;
+  const over = isOver(plan);
+  const notLaunched = plan.tests.filter((t) => t.skipped).length;
   return {
     plan_id: plan.id,
-    status: over ? "done" : blocked ? "blocked" : "running",
-    progress: { total: tests.length, done: count("done"), failed: count("failed"), running: tests.length - finished - waiting, waiting },
-    ...(blocked && !over && { blocked }),
+    status: over ? "done" : "running",
+    progress: { total: tests.length, done: count("done"), failed: count("failed") - notLaunched, not_launched: notLaunched, running: tests.length - finished - waiting, waiting },
+    // Why the rest of the batch couldn't start: it is over without them.
+    ...(blocked && { not_launched_because: blocked }),
     tests,
+    batch_page: batchUrl,
+    email: "The batch runs to its end on Backtest Lab even if this conversation stops: the user gets one e-mail with the ranking when the last test is over.",
     next: over
-      ? "All the tests are finished. Compare them in one table (return, max drawdown, trades, costs, report link), say which hold up and which don't, and remind the user it is a simulation on past data."
-      : blocked
-        ? "The tests still waiting can't be queued for now: tell the user why (blocked). Call launch_backtests again with the same plan_id once it is settled."
-        : "Tell the user where things stand, then call launch_backtests again with the same plan_id in a few seconds: it queues the tests still waiting and returns the new results.",
+      ? `All the tests are over. Compare them in one table (return, max drawdown, trades, costs, report link), say which hold up and which don't, give the batch's page (${batchUrl}), and remind the user it is a simulation on past data.`
+      : "Tell the user where things stand and that they can leave: the batch goes on without this conversation and they get one e-mail at its end. To show new results now, call launch_backtests again with the same plan_id in a few seconds.",
   };
 }
 
 const STEP_MS = 1_500;
 const WAIT_MS = 20_000;
 
-/** Queues the tests of a confirmed plan as places free up, for about 20 seconds; the AI calls again until all are done. */
+/**
+ * Queues the tests of a confirmed plan as places free up, for about 20 seconds, and returns where they stand. The
+ * worker moves the batch on after that (mcp-batch.ts): the AI calls again only to show new results.
+ */
 async function launchBacktests(args: unknown, ctx: Context): Promise<ToolResult> {
   const { plan_id } = LaunchArgs.parse(args);
   const plan = await claimPlan(ctx.user.id, plan_id);
@@ -398,14 +294,14 @@ async function launchBacktests(args: unknown, ctx: Context): Promise<ToolResult>
     const live = new Map<number, Record<string, unknown>>();
     let blocked: string | null = null;
     for (let waited = 0; ; waited += STEP_MS) {
-      await refreshTests(plan, ctx, live);
-      blocked ??= await queueWaiting(plan, ctx);
-      const open = plan.tests.filter((t) => !t.result && !t.error);
-      // Over; or nothing left to wait for; or the 20 seconds are spent: the AI calls again for the rest.
-      if (open.length === 0 || (blocked && !open.some((t) => t.jobId)) || waited >= WAIT_MS) break;
+      await refreshTests(plan, ctx.user.id, live);
+      blocked ??= await queueWaiting(plan, ctx.user, true);
+      // Over, or the 20 seconds are spent: the worker goes on, the AI calls again to show more.
+      if (isOver(plan) || waited >= WAIT_MS) break;
       await sleep(STEP_MS);
     }
-    return done(planReport(plan, live, blocked));
+    await settle(plan);
+    return done(planReport(plan, live, blocked ?? plan.tests.find((t) => t.skipped)?.skipped ?? null));
   } finally {
     await releasePlan(plan.id);
   }
@@ -413,7 +309,7 @@ async function launchBacktests(args: unknown, ctx: Context): Promise<ToolResult>
 
 async function getBacktestTool(args: unknown, ctx: Context): Promise<ToolResult> {
   const { id } = GetArgs.parse(args);
-  const state = await lookUp(ctx, id);
+  const state = await lookUp(ctx.user.id, id);
   if (!state) return refused("No backtest or job with this id on this account.");
   if (state.status === "failed") return refused(String(state.error));
   return done(state.status === "done" ? state : { ...state, hint: "Still running: call get_backtest again with this job_id in a few seconds." });

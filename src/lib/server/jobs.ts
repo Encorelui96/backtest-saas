@@ -18,6 +18,8 @@ export const BacktestPayload = z.object({
   strategyId: z.string().nullable(),
   /** The language of the page that asked, for the e-mail at the end of a long test. */
   lang: z.enum(LANGS).optional(),
+  /** The AI's batch (mcp_plans) the test belongs to: the batch sends one e-mail at its end, the test none. */
+  batch: z.string().optional(),
 });
 export type BacktestPayload = z.infer<typeof BacktestPayload>;
 

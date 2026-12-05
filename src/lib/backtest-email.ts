@@ -25,14 +25,14 @@ interface Results {
   maxDrawdownPercent: number;
 }
 
-const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+export const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-const BLUE = "#2f6fed";
-const RED = "#d13b3b";
-const GREY = "#5b6472";
-const LINE = "#e3e6ea";
+export const BLUE = "#2f6fed";
+export const RED = "#d13b3b";
+export const GREY = "#5b6472";
+export const LINE = "#e3e6ea";
 
-function percent(x: number, lang: Lang) {
+export function percent(x: number, lang: Lang) {
   const s = x.toLocaleString(localeTag(lang), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   return `${x > 0 ? "+" : ""}${s}${lang === "en" ? "%" : " %"}`;
 }
